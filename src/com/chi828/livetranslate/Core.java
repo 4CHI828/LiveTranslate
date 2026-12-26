@@ -250,6 +250,7 @@ class Core extends ContextWrapper implements RecognitionListener {
     }
 
     void unlisten() {
+        if (listening) log("停止聽，還沒有結果");
         listening = false;
         if (sr != null) sr.cancel();
         mute(false);

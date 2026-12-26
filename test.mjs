@@ -577,7 +577,7 @@ await p.evaluate(()=>openSet('packs'));await wait(150);assert.match(await txt(p,
   const t0=(await seen('#title'))[1],b0=(await seen('#typing svg'))[1];await p.click('#bigger');assert.ok(Math.abs((await seen('#title'))[1]/t0-1.15)<.03,'標題要一起放大');assert.ok(Math.abs((await seen('#typing svg'))[1]/b0-1.15)<.03,'按鈕要一起放大');
   await p.click('#openSet');await wait(150);assert.equal(await p.isVisible('#bigger'),true,'設定頁也能調');const s0=(await seen('#blocks button'))[1];await p.click('#smaller');assert.ok((await seen('#blocks button'))[1]<s0*.95);
   await p.reload();assert.equal(await p.evaluate(()=>S.size),1);
-  for(const [w,h] of [[360,640],[393,800],[813,1169],[1169,813],[800,360]]){
+  for(const [w,h] of [[360,640],[375,751],[393,800],[813,1169],[1169,813],[800,360]]){
     p=await open('light',h);await p.setViewportSize({width:w,height:h});await p.evaluate(()=>{H=[{k:'text',from:'en',to:'zh-TW',at:1,items:[{s:'a',t:'b'}]},{k:'live',from:'en',to:'zh-TW',at:1,items:[{s:'a',t:'b'}]}];keep();S.phrase='ja'});await p.fill('#q','Good morning everyone');await wait(600);
     while(!await p.isDisabled('#smaller'))await p.click('#smaller');let last=0;
     for(let i=0;;i++){
@@ -598,6 +598,9 @@ await p.evaluate(()=>openSet('packs'));await wait(150);assert.match(await txt(p,
     }
     assert.deepEqual(p.errors,[]);
   }
+  // 小米 17 的實際寬度：預設大小時圖示要在、最長的語言名稱不能被截斷
+  p=await open('light',751);await p.setViewportSize({width:375,height:751});await p.reload();await p.evaluate(()=>{S.recent=['ja'];S.text={from:'auto',to:'zh-TW'};drawLangs()});await p.fill('#q','請問附近有便利商店嗎？');await wait(700);
+  assert.equal(await p.textContent('#from'),'偵測：繁體中文');assert.equal(await p.textContent('#to'),'日本語 日文');assert.equal(await p.isVisible('#openSet svg'),true);assert.ok(await p.evaluate(()=>[...document.querySelectorAll('#langs span')].every(e=>e.scrollWidth<=e.clientWidth)&&$('head').scrollWidth<=$('head').clientWidth));await p.screenshot({path:'build/99-375.png'});
   // 鍵盤打開不能讓畫面突然變小
   p=await open('light',1169);await p.setViewportSize({width:813,height:1169});await p.reload();const u0=await p.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--u'));await p.setViewportSize({width:813,height:620});await wait(80);assert.equal(await p.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--u')),u0);
 }

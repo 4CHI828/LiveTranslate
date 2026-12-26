@@ -118,10 +118,13 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
         if (result != RESULT_OK) {
-            core.log((code == CAMERA ? "相機" : code == GALLERY ? "相簿" : code == SCREEN ? "螢幕擷取授權" : "檔案") + " 取消，代碼 " + result);
+            core.log((code == CAMERA ? "相機" : code == GALLERY ? "相簿" : code == SCREEN ? "螢幕擷取授權" : "檔案") + " 取消，代碼 " + result + (code == CAMERA ? "，照片檔 " + PhotoProvider.shot(this).length() + " 位元組" : ""));
             return;
         }
-        if (code == CAMERA) loadPhoto(null);
+        if (code == CAMERA) {
+            core.log("拍好了，照片檔 " + PhotoProvider.shot(this).length() + " 位元組");
+            loadPhoto(null);
+        }
         else if (code == GALLERY) loadPhoto(data.getData());
         else if (code == SCREEN) {
             startForegroundService(new Intent(this, OverlayService.class).putExtra("mode", overlayMode).putExtra("code", result).putExtra("data", data));
@@ -180,6 +183,7 @@ public class MainActivity extends Activity {
                 public void run() {
                     Intent i;
                     if (camera) {
+                        PhotoProvider.shot(MainActivity.this).delete(); // 才分得出這次有沒有拍到
                         i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, PhotoProvider.URI)
                                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
                         i.setClipData(ClipData.newRawUri("", PhotoProvider.URI)); // 有些相機 App 只看這裡的授權
@@ -188,6 +192,7 @@ public class MainActivity extends Activity {
                     }
                     try {
                         startActivityForResult(i, camera ? CAMERA : GALLERY);
+                        core.log(camera ? "打開相機" : "打開相簿");
                     } catch (ActivityNotFoundException e) {
                         core.emit("photoErr", null);
                     }
