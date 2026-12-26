@@ -1,7 +1,10 @@
 name: 自動打包
 
-# 推送程式碼：只打包，確認沒壞，不會發布。
-# 推送 v1.0.1 這種標籤，或在 Actions 頁面按「Run workflow」：打包後建立 Release，App 就抓得到新版。
+# 推送程式碼：打包並確認沒壞。
+# 什麼時候會建立 Release（App 就抓得到新版）：
+#   1. repo 變數 AUTO_RELEASE 是 true，而且推上來的版本號還沒發布過
+#   2. 在 Actions 頁面按「Run workflow」
+#   3. 推送 v1.0.1 這種標籤
 on:
   push:
     branches: [main]
@@ -27,21 +30,25 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    env:
-      RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.release == true }}
     steps:
       - uses: actions/checkout@v6
 
       - name: 檢查版本號
         env:
           GH_TOKEN: ${{ github.token }}
+          ASKED: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.release == true }}
+          AUTO: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AUTO_RELEASE == 'true' }}
         run: |
           VER=$(sed -n 's/.*versionName="\([^"]*\)".*/\1/p' AndroidManifest.xml)
           echo "VER=$VER" >> "$GITHUB_ENV"
           echo "APK=build/LiveTranslate-chi828-v$VER.apk" >> "$GITHUB_ENV"
+          DONE=false; if gh release view "v$VER" >/dev/null 2>&1; then DONE=true; fi
+          RELEASE=$ASKED; if [ "$AUTO" = true ] && [ $DONE = false ]; then RELEASE=true; fi
+          echo "RELEASE=$RELEASE" >> "$GITHUB_ENV"
+          echo "版本 $VER，已發布過：$DONE，這次要發布：$RELEASE"
           if [ "$RELEASE" = true ]; then
             if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$VER" ]; then echo "::error::標籤是 $GITHUB_REF_NAME，程式的版本號是 $VER"; exit 1; fi
-            if gh release view "v$VER" >/dev/null 2>&1; then echo "::error::v$VER 已經發布過了，要先改版本號"; exit 1; fi
+            if [ $DONE = true ]; then echo "::error::v$VER 已經發布過了，要先改版本號"; exit 1; fi
             grep -qF "v$VER" RELEASE.md || { echo "::error::RELEASE.md 還不是 v$VER 的說明"; exit 1; }
           fi
 
