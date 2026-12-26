@@ -1,0 +1,94 @@
+name: 自動打包
+
+# 推送程式碼：只打包，確認沒壞，不會發布。
+# 推送 v1.0.1 這種標籤，或在 Actions 頁面按「Run workflow」：打包後建立 Release，App 就抓得到新版。
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths-ignore: ["**.md", "screenshots/**"]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 打包後發布成 Release
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency: build-${{ github.ref }}
+
+env:
+  # 正式金鑰的憑證指紋。不是這把簽的，已安裝的手機沒辦法更新，所以不准發布
+  CERT: ea6f1a35938e38347d3d8b061db8d457ffc00333d072c70d5e47ec91d58564d6
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.release == true }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: 檢查版本號
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(sed -n 's/.*versionName="\([^"]*\)".*/\1/p' AndroidManifest.xml)
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          echo "APK=build/LiveTranslate-chi828-v$VER.apk" >> "$GITHUB_ENV"
+          if [ "$RELEASE" = true ]; then
+            if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$VER" ]; then echo "::error::標籤是 $GITHUB_REF_NAME，程式的版本號是 $VER"; exit 1; fi
+            if gh release view "v$VER" >/dev/null 2>&1; then echo "::error::v$VER 已經發布過了，要先改版本號"; exit 1; fi
+            grep -qF "v$VER" RELEASE.md || { echo "::error::RELEASE.md 還不是 v$VER 的說明"; exit 1; }
+          fi
+
+      - name: 安裝打包工具
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends aapt apksigner zipalign dalvik-exchange
+          JAR="$ANDROID_HOME/platforms/android-34/android.jar"
+          [ -f "$JAR" ] || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" >/dev/null
+          echo "ANDROID_JAR=$JAR" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+
+      - name: 準備簽署金鑰
+        env:
+          KS_B64: ${{ secrets.KS_B64 }}
+          KS_PASS: ${{ secrets.KS_PASS }}
+        run: |
+          DIR="$RUNNER_TEMP/signing"; mkdir -p "$DIR"; echo "SIGNING_DIR=$DIR" >> "$GITHUB_ENV"
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
+            printf '%s' "$KS_B64" | tr -d '[:space:]' | base64 -d > "$DIR/livetranslate.jks" || { echo "::error::KS_B64 的內容不完整，請重新貼上"; exit 1; }
+            printf '%s' "$KS_PASS" | tr -d '[:space:]' > "$DIR/password.txt"
+            echo "SIGNED=true" >> "$GITHUB_ENV"
+          elif [ "$RELEASE" = true ]; then
+            echo "::error::還沒有設定 KS_B64 和 KS_PASS，不能發布。到 Settings → Secrets and variables → Actions 新增"; exit 1
+          else
+            echo "::warning::還沒有設定簽署金鑰，這次用臨時金鑰，只確認能不能打包"
+            openssl rand -hex 16 > "$DIR/password.txt"
+            keytool -genkeypair -keystore "$DIR/livetranslate.jks" -storepass:file "$DIR/password.txt" -keyalg RSA -keysize 2048 -validity 2 -alias temp -dname CN=temp
+          fi
+
+      - name: 打包
+        run: bash build.sh
+
+      - name: 核對簽章
+        if: env.SIGNED == 'true'
+        run: |
+          apksigner verify --print-certs "$APK" | grep -q "SHA-256 digest: $CERT" || { echo "::error::簽章不是原本那把金鑰，已安裝的手機會無法更新，停止"; exit 1; }
+          sha256sum "$APK"
+
+      - uses: actions/upload-artifact@v6
+        if: env.SIGNED == 'true'
+        with:
+          name: LiveTranslate-APK
+          path: ${{ env.APK }}
+
+      - name: 建立 Release
+        if: env.RELEASE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v$VER" "$APK" --target "$GITHUB_SHA" --title "即時翻譯-奇奇828 v$VER" --notes-file RELEASE.md --latest

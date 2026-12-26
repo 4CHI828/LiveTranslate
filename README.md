@@ -70,7 +70,16 @@ ANDROID_JAR=/路徑/android-34/android.jar ./build.sh
 
 改版時同時修改 `AndroidManifest.xml` 的版本號和 `assets/core.js` 的 `VERSION`。App 內更新看的是 `assets/index.html` 裡 `REPO` 的 GitHub Releases。
 
-測試：`node test.mjs`（需要 playwright，會真的跑認字模型）。用 `MODEL_DIR` 指定放離線翻譯模型的資料夾，會連離線翻譯一起測。
+## 自動打包
+
+`.github/workflows/build.yml` 會用 repo 的 Secrets `KS_B64`（金鑰檔的 base64）和 `KS_PASS`（密碼）簽署。
+
+- 推送到 `main`：只打包，不發布。APK 在該次執行的 Artifacts。
+- 發布新版：改好版本號和 `RELEASE.md`，推送 `v版本號` 標籤，或到 Actions →「自動打包」→ Run workflow。簽章不對、版本號重複或說明沒更新都會停下來，不會發布。
+
+## 測試
+
+`node test.mjs`（需要 playwright，會真的跑認字模型）。用 `MODEL_DIR` 指定放離線翻譯模型的資料夾，會連離線翻譯一起測。
 
 ## 檔案
 
