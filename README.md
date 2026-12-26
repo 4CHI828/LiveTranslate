@@ -2,6 +2,8 @@
 
 Android 翻譯 App（Android 8 以上，64 位元手機），支援 114 種語言。
 
+使用說明：<https://4chi828.github.io/LiveTranslate/>
+
 ![畫面](screenshots/preview.png)
 
 ## 下載
@@ -76,6 +78,8 @@ ANDROID_JAR=/路徑/android-34/android.jar ./build.sh
 
 - 推送到 `main`：只打包，不發布。APK 在該次執行的 Artifacts。
 - 發布新版：改好版本號和 `RELEASE.md`，推送 `v版本號` 標籤，或到 Actions →「自動打包」→ Run workflow。簽章不對、版本號重複或說明沒更新都會停下來，不會發布。
+
+說明網頁在 `docs/`，推送後 `.github/workflows/pages.yml` 會自動部署。
 
 ## 測試
 
