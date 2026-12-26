@@ -1,7 +1,7 @@
 'use strict';
 /* App 畫面（index.html）和懸浮視窗（overlay.html）共用：語言、儲存、翻譯、麥克風、匯率。
    N 是 Android 提供的功能（Core.java）。每個畫面要自己定義 toast()。 */
-const VERSION='1.0.1';
+const VERSION='1.0.2';
 addEventListener('error',e=>N.log('畫面錯誤：'+e.message+' '+(e.filename||'').split('/').pop()+':'+e.lineno));
 addEventListener('unhandledrejection',e=>N.log('畫面錯誤：'+(e.reason?.message||e.reason)));
 const $=id=>document.getElementById(id);
@@ -111,7 +111,7 @@ const lang=c=>LANGS.find(l=>l[0]===c)||[c,c==='auto'?'自動偵測':c,c];
 /* ---- 儲存 ---- */
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('手機空間不足，紀錄沒有存到')}};
-const S=Object.assign({text:{from:'auto',to:'en'},live:{from:'en',to:'zh-TW'},talk:{from:'zh-TW',to:'ja'},phrase:'ja',auto:false,pack:true,offline:false,recent:[],ears:true,rate:1,engine:'free'},load('set',{}));
+const S=Object.assign({text:{from:'auto',to:'en'},live:{from:'en',to:'zh-TW'},talk:{from:'zh-TW',to:'ja'},phrase:'ja',auto:false,pack:true,offline:false,recent:[],ears:true,rate:1,engine:'free',speak:true,only:false},load('set',{}));
 let H=load('hist',[]);
 const keep=()=>{ // 最多 500 筆；手機給的空間滿了就從最舊的開始丟，不要存不進新的
   H=H.slice(0,500);
@@ -167,8 +167,8 @@ async function cached(q,from,to,draft){
 /** 以前翻過、存在紀錄或收藏裡的句子，沒網路時拿出來用 */
 function before(q,from,to){
   const ok=i=>i.s===q&&i.t;
-  for(const r of H)if(r.to===to&&(from==='auto'||r.from===from||r.from==='auto')){const i=r.items.find(i=>ok(i)&&(!i.to||i.to===to));if(i)return {t:i.t,r:i.r||'',src:r.from}}
-  const f=load('fav',[]).find(i=>ok(i)&&i.to===to);return f?{t:f.t,r:f.r||'',src:f.from}:null;
+  for(const r of H)if(r.to===to&&(from==='auto'||r.from===from||r.from==='auto')){const i=r.items.find(i=>ok(i)&&(!i.to||i.to===to));if(i)return {t:i.t,r:i.r||'',src:r.from,old:true}}
+  const f=load('fav',[]).find(i=>ok(i)&&i.to===to);return f?{t:f.t,r:f.r||'',src:f.from,old:true}:null;
 }
 /** 翻譯的入口：先套用固定譯名，再翻。draft 是還沒說完的句子，不用官方服務以免浪費額度。 */
 async function translate(q,from,to,draft){
@@ -228,14 +228,14 @@ async function tryOfficial(q,from,to){
 }
 
 async function anyTranslate(q,from,to,draft){
-  const local=()=>Offline.can(q,from,to)&&Offline.translate(q,from,to);
-  if(S.offline&&local())return local();
+  const can=Offline.can(q,from,to),local=()=>Offline.translate(q,from,to);
+  if(S.offline&&can)return local();
   if(!draft){const o=await tryOfficial(q,from,to);if(o)return o}
   if(!onBackup())try{
     const word=q.length<=30&&!draft&&!/[。！？.!?\n]/.test(q)&&q.split(/\s+/).length<=3; // 單字順便查字典
     return {...parseGoogle(await http('https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&dt=rm'+(word?'&dt=bd':'')+'&sl='+from+'&tl='+to,'q='+encodeURIComponent(q)),to),by:'free'};
-  }catch(e){googleDownUntil=Date.now()+60000;N.log('Google 翻譯失敗：'+e.message+(Offline.can(q,from,to)?'，改用離線':'，改用備援'))}
-  if(local())return local(); // 連不上時先用手機裡的離線翻譯，再找以前翻過的，最後試備援網站
+  }catch(e){googleDownUntil=Date.now()+60000;N.log('Google 翻譯失敗：'+e.message+(can?'，改用離線':'，改用備援'))}
+  if(can)return local(); // 連不上時先用手機裡的離線翻譯，再找以前翻過的，最後試備援網站
   const old=before(q,from,to);if(old)return old;
   if(q.length>1500)throw Error('太長，備援網站不收');
   const pair=encodeURIComponent((from==='auto'?'Autodetect':from)+'|'+to);
@@ -243,7 +243,7 @@ async function anyTranslate(q,from,to,draft){
   try{
     for(const c of chunks(q))t+=parseMemory(await http('https://api.mymemory.translated.net/get?langpair='+pair+'&q='+encodeURIComponent(c)))+(/\n$/.test(c)?'\n':' ');
   }catch(e){googleDownUntil=0;N.log('備援翻譯也失敗：'+e.message);throw e} // 兩邊都失敗多半是斷網，下次直接從 Google 重試
-  return {t:t.trim(),r:'',src:from};
+  return {t:t.trim(),r:'',src:from,spare:true};
 }
 
 const A={asr:null,voices:null,check:null,net:null,dl:{},say:{},manual:{},first:null};

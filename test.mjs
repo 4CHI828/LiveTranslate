@@ -132,7 +132,7 @@ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)
 
 // 字體大小：會變大、到頂會停、重開還記得、窄螢幕標題列不爆版
 p=await open();
-const fs0=()=>p.evaluate(()=>parseFloat(getComputedStyle($('q')).fontSize));
+const fs0=()=>p.evaluate(()=>Math.round(parseFloat(getComputedStyle($('q')).fontSize)*$('q').currentCSSZoom*10)/10); // 實際看到的大小
 assert.equal(await fs0(),22);await p.click('#bigger');assert.equal(await fs0(),25.3);
 for(let i=0;i<4;i++)await p.click('#bigger');
 assert.equal(await fs0(),44);assert.equal(await p.isDisabled('#bigger'),true);
@@ -425,7 +425,11 @@ for(const [w,h] of [[1340,893],[893,1340],[1524,1016]]){
   assert.ok(wide?a[2]<=b[0]+20&&Math.abs(a[1]-b[1])<20:a[3]<=b[1]+20);
   await pick(p,'to','zh-TW');await p.click('#takePhoto');await p.waitForFunction(()=>P.blocks.length&&P.blocks[0].t,null,{timeout:60000});await wait(150);await p.screenshot({path:`build/50-tab-${w}-2.png`});
   if(wide){const c=await box('#pic'),l=await box('#picList');assert.ok(c[3]<=h&&c[2]<=l[0]+2,'照片要整張在左邊');assert.ok(await p.evaluate(()=>$('picList').scrollHeight>$('picList').clientHeight));assert.equal(await p.evaluate(()=>$('picList').scrollTop),0,'清單要從第一句開始')}
-  await p.click('#pic');assert.equal(await p.isVisible('#zoom'),true);await p.evaluate(()=>{back();back()});
+  await p.click('#pic');assert.equal(await p.isVisible('#zoom'),true);assert.match(await p.textContent('#zoomInfo'),/點照片上的字/);
+  {const at=i=>p.evaluate(i=>{const b=P.blocks[i],m=new DOMMatrix(getComputedStyle($('zoomPic')).transform);return [b.cx*m.a+m.e,b.cy*m.a+m.f]},i),n=await p.evaluate(()=>P.items.findIndex(i=>i.s.includes('唐揚')));
+   await p.mouse.click(...await at(n));await wait(60);assert.match(await p.textContent('#zoomInfo'),/唐揚げ定食炸雞定食/);await p.screenshot({path:`build/98-tap-${w}.png`});await p.click('#ziSay');assert.deepEqual((await log(p,'speak')).at(-1).slice(1,3),['炸雞定食','zh-TW']);await p.click('#ziOrig');assert.deepEqual((await log(p,'speak')).at(-1).slice(1,3),['唐揚げ定食','ja-JP']);await p.click('#ziCopy');assert.equal((await log(p,'copy')).at(-1)[1],'唐揚げ定食\n炸雞定食');
+   await p.click('#ziBig');assert.equal(await p.textContent('#bigT'),'炸雞定食');await p.evaluate(()=>back());await wait(400);await p.mouse.click(5,300);await wait(60);assert.equal(await p.isVisible('#zoomInfo'),false,'點空白處收起來')}
+  await p.evaluate(()=>{back();back()});
   await p.click('#openSet');await wait(150);await p.screenshot({path:`build/50-tab-${w}-3.png`});if(wide){assert.equal(await p.isVisible('#blocks')&&await p.isVisible('#checks'),true,'橫放時左邊區塊右邊內容');await sec(p,'offline');assert.equal(await p.isVisible('#offs'),true);await p.screenshot({path:`build/50-tab-${w}-4.png`})}else{assert.equal(await p.isVisible('#checks'),false)}await sec(p,'check');assert.ok((await box('#checks'))[2]-(await box('#checks'))[0]<=862);
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await p.evaluate(()=>{while(back());});
   await p.click('#smaller');await p.reload();assert.equal(await p.evaluate(()=>S.size),1.15,'自己調過就不要再改');assert.deepEqual(p.errors,[]);
@@ -566,6 +570,47 @@ await p.evaluate(()=>{back();E.until=0});await pick(p,'from','th');await p.click
 await p.evaluate(()=>openSet('packs'));await wait(150);assert.match(await txt(p,'#packs'),/自動改用離線語音模型/);assert.match(await txt(p,'#packs'),/日文用離線模型/);await p.screenshot({path:'build/90-nopack.png'});
 await p.evaluate(()=>{HAVE=[];ev('models',[]);back();back()});await pick(p,'from','ja');await p.click('#voice');await wait(60);await p.evaluate(()=>ev('err',12));await wait(100);assert.match(await txt(p,'#toast'),/下載離線語音模型就可以/);assert.equal(await p.isVisible('#earsRow'),true);
 await p.evaluate(()=>openSet('packs'));await wait(150);assert.match(await txt(p,'#packs'),/下載離線語音模型/);await p.screenshot({path:'build/91-nopack2.png'});await p.evaluate(()=>openSet('offline'));await wait(150);assert.match(await txt(p,'#ready'),/下載上面的模型就能用/);assert.deepEqual(p.errors,[]);
+
+// A- A+ 調整整個畫面：按鈕、標題、設定都跟著變；每種螢幕、每種大小都不能超出或被切掉
+{
+  p=await open();const seen=s=>p.evaluate(s=>{const r=document.querySelector(s).getBoundingClientRect();return [r.width,r.height]},s);
+  const t0=(await seen('#title'))[1],b0=(await seen('#typing svg'))[1];await p.click('#bigger');assert.ok(Math.abs((await seen('#title'))[1]/t0-1.15)<.03,'標題要一起放大');assert.ok(Math.abs((await seen('#typing svg'))[1]/b0-1.15)<.03,'按鈕要一起放大');
+  await p.click('#openSet');await wait(150);assert.equal(await p.isVisible('#bigger'),true,'設定頁也能調');const s0=(await seen('#blocks button'))[1];await p.click('#smaller');assert.ok((await seen('#blocks button'))[1]<s0*.95);
+  await p.reload();assert.equal(await p.evaluate(()=>S.size),1);
+  for(const [w,h] of [[360,640],[393,800],[813,1169],[1169,813],[800,360]]){
+    p=await open('light',h);await p.setViewportSize({width:w,height:h});await p.evaluate(()=>{H=[{k:'text',from:'en',to:'zh-TW',at:1,items:[{s:'a',t:'b'}]},{k:'live',from:'en',to:'zh-TW',at:1,items:[{s:'a',t:'b'}]}];keep();S.phrase='ja'});await p.fill('#q','Good morning everyone');await wait(600);
+    while(!await p.isDisabled('#smaller'))await p.click('#smaller');let last=0;
+    for(let i=0;;i++){
+      const at=w+'×'+h+' 第 '+i+' 級',f=await p.evaluate(()=>parseFloat(getComputedStyle($('t')).fontSize)*$('t').currentCSSZoom),b=await p.evaluate(()=>$('typing').getBoundingClientRect().height);
+      assert.ok(f>last,at+' 譯文要越來越大');last=f;
+      const bad=async where=>{const x=await p.evaluate(()=>{const W=innerWidth+1,Hh=innerHeight+1,out=[];if(document.documentElement.scrollWidth>innerWidth)out.push('頁面');
+        for(const e of document.querySelectorAll('header button,header h1,#langs button,.tiles button,.bar button,#blocks button,.freebar,.half .row button,#phrTop>*')){if(!e.offsetParent)continue;const r=e.getBoundingClientRect();if(r.left<-1||r.right>W||(!e.closest('#blocks')&&(r.top<-1||r.bottom>Hh))||e.scrollWidth>e.clientWidth+1)out.push(e.id||e.textContent)}
+        const hs=[...document.querySelectorAll('header>*')].filter(e=>e.offsetParent).map(e=>e.getBoundingClientRect());for(let i=1;i<hs.length;i++)if(hs[i].left<hs[i-1].right-1.5)out.push('標題列重疊');
+        const z=document.body.currentCSSZoom;for(const s of ['#src','#out']){const o=document.querySelector(s);if(!o.offsetParent)continue;const R=o.getBoundingClientRect();for(const e of o.querySelectorAll('.row button')){const r=e.getBoundingClientRect();if(r.height>50*z||r.right>R.right-4*z)out.push('按鈕折行或超出 '+e.textContent)}}
+        if($('langs').offsetParent){const L=$('langs').getBoundingClientRect();for(const e of document.querySelectorAll('#langs span'))if(e.scrollWidth>e.clientWidth)out.push('語言被截斷 '+e.textContent);for(const e of document.querySelectorAll('.tiles button'))if(e.offsetParent&&e.getBoundingClientRect().top<L.bottom)out.push('按鈕蓋到語言列')}
+        return out});assert.deepEqual(x,[],at+' '+where)};
+      await bad('首頁');
+      if(i===0||i===4||await p.isDisabled('#bigger')){
+        for(const [n,go] of [['設定','#openSet'],['對話','#openTalk'],['常用句','#openPhr'],['紀錄','#openHist'],['連續','#start']]){await p.click(go);await wait(120);await bad(n);if(await p.isDisabled('#bigger')&&['設定','常用句'].includes(n))await p.screenshot({path:`build/95-${w}-${go.slice(1)}.png`});await p.evaluate(()=>{while(back());})}
+        await p.screenshot({path:`build/94-${w}-${i}.png`});
+      }
+      if(await p.isDisabled('#bigger'))break;await p.click('#bigger');
+    }
+    assert.deepEqual(p.errors,[]);
+  }
+  // 鍵盤打開不能讓畫面突然變小
+  p=await open('light',1169);await p.setViewportSize({width:813,height:1169});await p.reload();const u0=await p.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--u'));await p.setViewportSize({width:813,height:620});await wait(80);assert.equal(await p.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--u')),u0);
+}
+
+// 只看譯文、要不要自動唸、常用句搜尋、標示離線、分享對話
+p=await open();await p.evaluate(()=>Object.assign(S.live,{from:'en',to:'zh-TW'}));await p.click('#start');await wait(60);await p.evaluate(()=>ev('final','Where is the station?'));await wait(300);assert.equal(await p.isVisible('#live .s'),true);
+await p.click('#only');assert.equal(await p.isVisible('#live .s'),false);assert.equal(await p.isVisible('#live .t'),true);await p.screenshot({path:'build/96-only.png'});await p.reload();await p.click('#start');await wait(60);assert.equal(await p.getAttribute('#only','aria-pressed'),'true');await p.click('#only');await p.evaluate(()=>back());
+await pick(p,'from','en');await pick(p,'to','zh-TW');await p.click('#openSet');await sec(p,'rate');await p.click('#autoSay');await p.evaluate(()=>back());assert.match(await txt(p,'#blocks [data-b="rate"]'),/不自動唸/);await p.evaluate(()=>back());
+let sp=(await log(p,'speak')).length;await p.click('#voice');await wait(60);await p.evaluate(()=>ev('final','Where is the station?'));await wait(300);assert.equal(await txt(p,'#t'),'車站在哪裡？');
+await p.evaluate(()=>{S.talk.from='zh-TW';S.talk.to='ja'});await p.click('#openTalk');assert.equal(await p.isVisible('#talkShare'),false);await p.locator('#sideA .mic').click();await wait(60);await p.evaluate(()=>ev('final','請問附近有便利商店嗎？'));await wait(300);assert.equal((await log(p,'speak')).length,sp,'關掉就不能自動唸');
+await p.click('#talkShare');assert.match((await log(p,'share')).at(-1)[1],/便利商店[\s\S]*コンビニ/);await p.evaluate(()=>back());
+await p.evaluate(()=>{S.phrase='ja';MY=['車站附近集合']});await p.click('#openPhr');await p.fill('#phrFind','車站');await wait(200);assert.equal(await p.locator('#phrList article').count(),2);assert.equal(await p.isVisible('#cats'),false);await p.fill('#phrFind','アレルギー');await wait(100);assert.equal(await p.locator('#phrList article').count(),4);await p.screenshot({path:'build/97-find.png'});await p.fill('#phrFind','zzz');assert.match(await txt(p,'#phrList'),/找不到/);await p.fill('#phrFind','');assert.equal(await p.locator('#phrList article').count(),6);assert.equal(await p.isVisible('#cats'),true);
+await p.evaluate(()=>{back();NET='nogoogle'});await typeIn(p,'Good morning everyone, welcome to the tour.',900);assert.equal(await txt(p,'#via'),'備援翻譯');await p.evaluate(()=>{NET='ok';googleDownUntil=0});await typeIn(p,'Good morning everyone');assert.equal(await txt(p,'#via'),'');assert.deepEqual(p.errors,[]);
 }
 
 await b.close();console.log('全部通過');

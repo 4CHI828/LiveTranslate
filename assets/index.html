@@ -30,7 +30,6 @@ header button:disabled{color:color-mix(in srgb,currentColor 35%,transparent)}
 .size{font-weight:700;background:var(--paper)}
 #smaller{border-radius:12px 0 0 12px;font-size:15px}#bigger{border-radius:0 12px 12px 0;font-size:19px;margin-inline-end:4px}
 header.sub #bigger{margin:0}#wipe{margin-inline-start:4px;margin-inline-end:-6px}
-@media (max-width:379px){#openHist svg,#openSet svg{display:none}}
 /* 語言列 */
 #langs{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);align-items:center;margin:6px var(--side) 8px;padding:5px;background:var(--paper);border-radius:18px}
 #langs button{height:46px;font-size:18px;font-weight:700;padding:0 6px;border-radius:13px}
@@ -40,6 +39,7 @@ header.sub #bigger{margin:0}#wipe{margin-inline-start:4px;margin-inline-end:-6px
 main{flex:1;min-height:0;display:flex;flex-direction:column}
 .row{display:flex;align-items:center;gap:2px}
 .row .gap{flex:1}
+.row button{white-space:nowrap}#src .row button,#out .row button{padding:0 9px}
 #src{flex:1;min-height:0;display:flex;flex-direction:column;margin:0 var(--side);background:var(--paper);border-radius:22px;padding:6px 10px 4px}
 textarea{flex:1;width:100%;resize:none;padding:10px 8px;font-size:calc(22px*var(--z,1));line-height:1.45;outline:0}
 textarea:focus-visible{outline:0}
@@ -58,6 +58,7 @@ textarea::placeholder{color:var(--soft)}
 .rows .money{margin:6px 0 2px;font-size:calc(14px*var(--z,1))}
 #dict{margin-top:14px;font-size:calc(17px*var(--z,1));line-height:1.5}#dict p{margin:0 0 4px;overflow-wrap:anywhere}#dict small{font-size:.82em;color:#ffffffd6;margin-inline-end:8px}
 #more{margin:14px 0 6px}#verify{background:#ffffff26;font-size:15px;min-height:44px;padding:0 14px}
+#via{margin-inline-start:12px;font-size:15px;color:#ffffffd6}
 #backT{margin:10px 0 0;font-size:calc(18px*var(--z,1));overflow-wrap:anywhere}
 .bar{padding:12px var(--side) 16px;display:flex;gap:8px}
 .go{flex:1;min-height:60px;border-radius:16px;background:var(--go);color:#14181d;font-size:20px;font-weight:700}
@@ -84,6 +85,7 @@ body.live #langs #swap{background:#fff;color:var(--sign)}
 #live article{border-color:#ffffff38}#live article button{color:#fff}
 #live .s{color:#ffffffd6}#live article:not(:last-child) .t{color:#ffffffe0}
 #live article:last-child .t{font-size:calc(31px*var(--z,1))}
+#live.only .s{display:none}#live.only .t{font-size:calc(27px*var(--z,1))}
 #live .wait{font-size:calc(22px*var(--z,1));color:#ffffffd6;padding:12px 0}
 #meter{height:6px;margin:0 20px;background:#ffffff30;border-radius:3px;overflow:hidden}
 #meter i{display:block;height:100%;width:100%;background:var(--go);transform:scaleX(0);transform-origin:left;transition:transform .12s linear}
@@ -118,10 +120,12 @@ body.live #langs #swap{background:#fff;color:var(--sign)}
 .half .t{font-size:calc(28px*var(--z,1));line-height:1.35;font-weight:700}.half .s{font-size:calc(17px*var(--z,1));opacity:.8}
 .half .row{gap:8px;margin-top:8px}.half .row .pick{background:var(--ground);min-height:56px;border-radius:14px;font-weight:700}.half.top .row .pick{background:#ffffff26}
 .half .go{min-height:56px;border-radius:14px}.half .go[aria-pressed=true]{background:#14181d;color:var(--go)}
-.freebar{border-radius:14px;min-height:46px;margin:6px var(--side);font-weight:700;flex:none}
+#freeRow{display:flex;gap:8px;margin:6px var(--side);flex:none}#free{flex:1}#talkShare{background:var(--paper);color:var(--mark);padding:0 18px}
+.freebar{border-radius:14px;min-height:46px;font-weight:700;flex:none}
 .freebar[aria-pressed=true]{background:var(--go);color:#14181d}
 /* 常用句 */
-#phrTo{margin:6px var(--side) 10px;min-height:50px;border-radius:15px;background:var(--paper);padding:0 16px;justify-content:space-between;font-weight:700}
+#phrTop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:6px var(--side) 10px;flex:none}
+#phrTo{min-height:50px;border-radius:15px;background:var(--paper);padding:0 16px;justify-content:space-between;font-weight:700}
 #phrTo span+span,#gl span+span{color:var(--mark)}
 /* 分類 */
 .chips{display:flex;gap:6px;overflow-x:auto;padding:0 var(--side) 10px;flex:none;scrollbar-width:none}
@@ -140,7 +144,10 @@ body.live #langs #swap{background:#fff;color:var(--sign)}
 /* 照片放大看 */
 #zoom{position:fixed;inset:0;z-index:4;background:#101418;overflow:hidden;touch-action:none}
 #zoom canvas{position:absolute;left:0;top:0;transform-origin:0 0}
-#zoom button{position:absolute;right:12px;bottom:20px;background:var(--go);color:#14181d;font-weight:700;min-height:52px;padding:0 24px;border-radius:16px}
+#zoomInfo{position:absolute;left:0;right:0;bottom:0;max-height:46%;overflow:auto;background:var(--paper);color:var(--ink);border-radius:22px 22px 0 0;padding:16px 18px 12px;touch-action:auto}
+#zoomInfo p{margin:0;overflow-wrap:anywhere}#zoomInfo .s{color:var(--soft)}#zoomInfo .t{font-size:calc(21px*var(--z,1));line-height:1.35;font-weight:700}
+#zoomInfo .row{gap:8px;margin-top:12px}#zoomInfo .row button{flex:1;background:var(--ground);color:var(--mark);font-weight:700}#zoomInfo .hint{color:var(--soft)}
+#zoomClose{position:absolute;right:12px;top:12px;background:var(--go);color:#14181d;font-weight:700;min-height:52px;padding:0 24px;border-radius:16px}
 /* 運作紀錄 */
 #logView pre{flex:1;overflow:auto;margin:6px var(--side) 0;padding:12px 14px;border-radius:20px;background:var(--paper);font:13px/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 /* 懸浮翻譯 */
@@ -211,33 +218,33 @@ body.live #langs #swap{background:#fff;color:var(--sign)}
 /* 提示：下面有按鈕的畫面放最上面，設定和清單放下面 */
 #toast{position:fixed;z-index:6;left:12px;right:12px;top:8px;margin:auto;width:fit-content;max-width:calc(100% - 24px);background:#14181d;color:#fff;border-radius:16px;padding:12px 18px;box-shadow:0 0 0 1px #ffffff40;pointer-events:none}
 body:has(:is(#setView,#histView,#pickView,#floatView,#phraseView,#logView):not([hidden])) #toast{top:auto;bottom:28px}body:has(#logView:not([hidden])) #toast{bottom:100px}
+/* 版面跟著「畫面寬高 ÷ 放大倍率」走，類別由 layout() 加在 html 上 */
+body{zoom:var(--u,1)}#zoom{zoom:calc(1/var(--u,1))}#zoomInfo,#zoomClose{zoom:var(--u,1)}
+.tiny{#openHist svg,#openSet svg{display:none}.ghost{padding:0 10px}header button{padding:0 5px}
+  #langs button{font-size:17px;padding:0 2px;gap:3px}#out{padding-inline:18px 11px}#src .row button,#out .row button{padding:0 5px}}
+/* 打字時鍵盤佔掉一半 */
+.low{#text .tiles{display:none}#out{margin-bottom:8px}}
 /* 手機橫放 */
-@media (min-width:640px) and (max-height:560px){#text{flex-direction:row}#text .tiles{align-self:end;width:200px;grid-template-columns:1fr 1fr;gap:5px 8px;margin:0 var(--side) 10px 0}.tiles svg{height:34px;padding:6px 0}
+.side{#text{flex-direction:row}#text .tiles{align-self:end;width:200px;grid-template-columns:1fr 1fr;gap:5px 8px;margin:0 var(--side) 10px 0}.tiles svg{height:34px;padding:6px 0}
   #src{margin:0 0 10px var(--side)}#out{margin:0 8px 10px}header{padding-top:2px}#langs{margin-top:2px;padding:2px}#langs button{height:44px}}
 /* 平板：按鈕排成一列，清單不要拉到整個螢幕寬 */
-@media (min-width:700px) and (min-height:561px){
-  :root{--side:16px}
-  .tiles{grid-template-columns:repeat(8,minmax(0,1fr));gap:12px;margin-block:16px}.tiles button{font-size:18px;gap:6px}.tiles svg{height:64px;padding:13px 0;border-radius:18px}
-  header{padding:12px 12px 4px 24px}header h1{font-size:30px}header.sub h1{font-size:25px}header button{padding:0 12px;font-size:18px}#bigger{font-size:22px}
-  #langs{padding:6px}#langs button{font-size:22px;height:54px}#langs #swap{height:50px;width:50px;margin:auto}#langs{grid-template-columns:minmax(0,1fr) 56px minmax(0,1fr)}
-  #src{padding:12px 16px 8px}#out{margin-top:12px;padding:24px 20px 14px 28px;border-radius:26px;outline-width:3px;outline-offset:-11px}#src{border-radius:26px}
-  #src .row button,#out .row button,.go,.plain,.ghost{font-size:20px}
-  #setView,#histView,#floatView,#pickView,#phraseView,#photoView .bar,#liveView .bar,#logView .bar{--side:max(16px,calc((100vw - 860px)/2))}
-  #talkView{--side:max(16px,calc((100vw - 1100px)/2))}
-  #setBox,.find,#phrTo,.chips button{font-size:18px}#setBox p,.pk>*,:is(.seg,#modes) button{font-size:17px}:is(.chk,.off) small{font-size:15px}.pk{grid-template-columns:minmax(0,1fr) 120px 120px}
-  #blocks button{min-height:136px;font-size:20px;padding-top:22px}#blocks svg{width:38px;height:38px}#blocks small,#blocks h2{font-size:16px}
+.tab{--side:16px;
+  .tiles{grid-template-columns:repeat(8,minmax(0,1fr));gap:10px;margin-block:14px}.tiles svg{height:50px;padding:10px 0}
+  #out{margin-top:10px}
+  #setView,#histView,#floatView,#pickView,#phraseView,#photoView .bar,#liveView .bar,#logView .bar{--side:max(16px,calc((100% - 680px)/2))}
+  #talkView{--side:max(16px,calc((100% - 840px)/2))}
+  .pk{grid-template-columns:minmax(0,1fr) 104px 104px}
 }
 /* 平板橫放：原文和譯文左右並排，照片在左、逐句清單在右 */
-@media (min-width:900px) and (min-height:561px) and (orientation:landscape){
+.wide{
   #text:not([hidden]){display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr) minmax(0,1fr)}#text .tiles{grid-column:1/3}#src{margin-inline-end:6px}#out{margin:0 var(--side) 0 6px}
   #shot{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);grid-template-rows:auto auto auto 1fr;column-gap:12px;overflow:hidden}
   #pic{grid-column:1;grid-row:1/5;width:100%;height:100%;object-fit:contain;background:#101418}
-  #setView:not([hidden]){--side:20px;display:grid;grid-template-columns:minmax(0,460px) minmax(0,1fr)}
-  #setBox{padding-inline:12px 32px}#setBox section{max-width:760px}
-  #setBox h2{display:block;font-size:24px;line-height:1.3;margin:4px 6px 12px}#blocks button{min-height:116px;font-size:17px;padding-top:16px}#blocks svg{width:32px;height:32px}#blocks small{font-size:14px}
+  #setView:not([hidden]){--side:16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}
+  #setBox{padding-inline:4px 20px}#setBox section{max-width:680px}
+  #setBox h2{display:block;font-size:21px;line-height:1.3;margin:4px 6px 12px}#blocks button{min-height:96px;padding-top:13px}
   #picMsg,#rateNote,#picActs,#picList{grid-column:2}#rateNote{margin-top:2px}#picActs{margin-top:8px}#pic[hidden]~#picMsg{grid-column:1/3}#picList{overflow:auto;min-height:0;grid-row:4;align-self:start;max-height:100%}
 }
-@media (max-height:520px) and (orientation:portrait){#text .tiles{display:none}#out{margin-bottom:8px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -246,7 +253,7 @@ body:has(:is(#setView,#histView,#pickView,#floatView,#phraseView,#logView):not([
   <button id="back" aria-label="返回" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
   <h1 id="title">翻譯</h1>
   <button id="upd" hidden>更新</button>
-  <button id="smaller" class="size" aria-label="縮小字體">A-</button><button id="bigger" class="size" aria-label="放大字體">A+</button>
+  <button id="smaller" class="size" aria-label="縮小畫面">A-</button><button id="bigger" class="size" aria-label="放大畫面">A+</button>
   <button id="wipe" hidden>全部刪除</button>
   <button id="openHist"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4M12 8v4l3 2"/></svg>紀錄</button>
   <button id="openSet"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>設定</button>
@@ -267,7 +274,7 @@ body:has(:is(#setView,#histView,#pickView,#floatView,#phraseView,#logView):not([
     </div>
   </section>
   <section id="out" class="sign">
-    <div id="outText"><p id="t" class="idle" dir="auto" aria-live="polite">譯文會顯示在這裡</p><p id="r" hidden></p><p id="money" class="money" hidden></p><div id="dict" hidden></div><div id="more" hidden><button id="verify">確認意思</button><p id="backT" dir="auto" hidden></p></div></div>
+    <div id="outText"><p id="t" class="idle" dir="auto" aria-live="polite">譯文會顯示在這裡</p><p id="r" hidden></p><p id="money" class="money" hidden></p><div id="dict" hidden></div><div id="more" hidden><button id="verify">確認意思</button><span id="via"></span><p id="backT" dir="auto" hidden></p></div></div>
     <div class="row">
       <button id="say" aria-label="朗讀譯文"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg></button>
       <button id="fav" aria-label="收藏" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.500 9.700l5.900-.8z"/></svg></button>
@@ -290,7 +297,7 @@ body:has(:is(#setView,#histView,#pickView,#floatView,#phraseView,#logView):not([
 <main id="liveView" hidden>
   <div id="live" class="rows" role="log"></div>
   <div id="meter"><i></i></div>
-  <div class="bar" id="barOn"><button id="auto" class="ghost" aria-pressed="false">自動朗讀</button><button id="stop" class="go"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/></svg>停止</button></div>
+  <div class="bar" id="barOn"><button id="auto" class="ghost" aria-pressed="false">自動朗讀</button><button id="only" class="ghost" aria-pressed="false">只看譯文</button><button id="stop" class="go"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/></svg>停止</button></div>
   <div class="bar" id="barOff" hidden><button id="copyAll" class="ghost">複製</button><button id="shareAll" class="ghost">分享</button><button id="resume" class="go">繼續聽</button></div>
 </main>
 
@@ -301,11 +308,11 @@ body:has(:is(#setView,#histView,#pickView,#floatView,#phraseView,#logView):not([
 
 <main id="talkView" hidden>
   <section id="sideB" class="half top sign"><div class="say"><div class="old"></div><p class="t" dir="auto"></p><p class="s" dir="auto"></p><p class="money" hidden></p></div><div class="row"><button class="pick"></button><button class="mic go" aria-pressed="false"></button></div></section>
-  <button id="free" class="freebar" aria-pressed="false"></button>
+  <div id="freeRow"><button id="free" class="freebar" aria-pressed="false"></button><button id="talkShare" class="freebar" hidden>分享</button></div>
   <section id="sideA" class="half"><div class="say"><div class="old"></div><p class="t" dir="auto"></p><p class="s" dir="auto"></p><p class="money" hidden></p></div><div class="row"><button class="pick"></button><button class="mic go" aria-pressed="false"></button></div></section>
 </main>
 
-<main id="phraseView" hidden><button id="phrTo"><span></span><span>更換</span></button><div id="cats" class="chips"></div><form id="mineForm" class="keyrow" hidden><input id="mineIn" class="find" placeholder="自己常說的話，打中文就好" aria-label="新增常用句" maxlength="200" autocomplete="off"><button class="act">加入</button></form><div id="phrList" class="rows"></div></main>
+<main id="phraseView" hidden><div id="phrTop"><button id="phrTo"><span></span><span>更換</span></button><input id="phrFind" class="find" type="search" placeholder="搜尋" aria-label="搜尋常用句"></div><div id="cats" class="chips"></div><form id="mineForm" class="keyrow" hidden><input id="mineIn" class="find" placeholder="自己常說的話，打中文就好" aria-label="新增常用句" maxlength="200" autocomplete="off"><button class="act">加入</button></form><div id="phrList" class="rows"></div></main>
 
 <main id="floatView" hidden><p id="floatNote"></p><div id="floatModel"></div><div id="floatActs"></div></main>
 
@@ -316,7 +323,7 @@ body:has(:is(#setView,#histView,#pickView,#floatView,#phraseView,#logView):not([
 <main id="setView" hidden><div id="blocks"></div><div id="setBox">
   <section data-b="check" hidden><h2>權限檢查</h2><div id="checks"></div></section>
   <section data-b="look" hidden><h2>配色</h2><div id="looks" role="radiogroup" aria-label="顏色"></div><div id="modes" role="radiogroup" aria-label="深淺"></div></section>
-  <section data-b="rate" hidden><h2>朗讀速度</h2><div id="rates" class="seg" role="radiogroup" aria-label="朗讀速度"></div></section>
+  <section data-b="rate" hidden><h2>朗讀</h2><button id="autoSay" class="sw" role="switch">語音翻譯和對話，翻完自動唸出來<i></i></button><div id="rates" class="seg" role="radiogroup" aria-label="朗讀速度"></div></section>
   <section data-b="engine" hidden><h2>翻譯服務</h2><p id="engNote"></p><div id="engines" class="seg" role="radiogroup" aria-label="翻譯服務"></div>
   <div id="keyBox" class="keyrow" hidden><input id="key" class="find" type="password" placeholder="貼上金鑰" aria-label="金鑰" autocomplete="off"><button id="keySave" class="act">儲存</button></div></section>
   <section data-b="ears" hidden><h2>離線語音模型</h2><p>一直聽不會中斷，每句之間不漏字，也能自動分辨是誰在說哪種語言。手機的語音辨識不能用時，語音翻譯和雙人對話也會改用它。支援中文、粵語、英文、日文、韓文。</p>
@@ -340,7 +347,7 @@ body:has(:is(#setView,#histView,#pickView,#floatView,#phraseView,#logView):not([
   <div id="bigBox"><p id="bigT" dir="auto"></p><p id="bigS" dir="auto"></p></div>
   <div class="row"><button id="bigSay">朗讀</button><button id="bigSlow">慢速</button><button id="bigFav" aria-pressed="false">收藏</button><button id="bigCopy">複製</button><button id="bigFlip">轉向</button><button id="bigClose">關閉</button></div>
 </div>
-<div id="zoom" hidden><canvas id="zoomPic"></canvas><button id="zoomClose">關閉</button></div>
+<div id="zoom" hidden><canvas id="zoomPic"></canvas><button id="zoomClose">關閉</button><div id="zoomInfo" hidden><p class="s" dir="auto"></p><p class="t" dir="auto"></p><div class="row"><button id="ziSay">朗讀</button><button id="ziOrig">唸原文</button><button id="ziCopy">複製</button><button id="ziBig">放大</button></div></div></div>
 <div id="toast" role="status" hidden></div>
 
 <script src="core.js"></script>
@@ -378,9 +385,9 @@ const pair=()=>view==='live'||(view==='float'&&FL.kind==='cap')?S.live:view==='f
 const known=c=>LANGS.some(l=>l[0]===c);
 /** 自動偵測時顯示偵測到什麼；反過來翻的時候顯示實際翻成什麼 */
 function drawLangs(){
-  const p=pair(),o=view==='text'&&result;
-  $('from').firstElementChild.textContent=p.from==='auto'&&o&&known(o.src)?'偵測：'+short(o.src):lang(p.from)[1];
-  $('to').firstElementChild.textContent=lang(o&&o.to||p.to)[1];
+  const p=pair(),o=view==='text'&&result,name=c=>document.documentElement.classList.contains('tiny')?short(c):lang(c)[1]; // 放大到放不下時只寫中文名稱
+  $('from').firstElementChild.textContent=p.from==='auto'&&o&&known(o.src)?'偵測：'+short(o.src):name(p.from);
+  $('to').firstElementChild.textContent=name(o&&o.to||p.to);
 }
 const VIEWS={text:['text','翻譯'],live:['liveView'],photo:['photoView','拍照翻譯'],talk:['talkView','雙人對話'],phrase:['phraseView','常用句'],float:['floatView'],pick:['pickView','選擇語言'],set:['setView','設定'],log:['logView','運作紀錄'],hist:['histView','紀錄']};
 function show(v){
@@ -388,7 +395,7 @@ function show(v){
   for(const k in VIEWS)$(VIEWS[k][0]).hidden=k!==v;
   $('langs').hidden=!['text','live','photo','float'].includes(v);
   $('back').hidden=v==='text';$('openHist').hidden=$('openSet').hidden=v!=='text';$('wipe').hidden=v!=='hist'||!H.length;
-  $('smaller').hidden=$('bigger').hidden=['set','pick','float','log'].includes(v);$('upd').hidden=v!=='text'||!U.url;
+  $('upd').hidden=v!=='text'||!U.url;
   $('head').className=v==='text'?'':'sub';
   document.body.classList.toggle('live',v==='live');
   if(!$('langs').hidden)drawLangs();
@@ -428,6 +435,7 @@ function paint(o,msg){
   $('r').textContent=o&&o.r||'';$('r').hidden=!(o&&o.r);
   $('money').hidden=$('backT').hidden=true;$('more').hidden=!o||o.t.length>400;
   $('dict').hidden=!o?.dict;$('dict').replaceChildren(...(o?.dict||[]).map(([pos,w])=>{const d=el('p');d.append(el('small',pos),w.join('、'));return d}));
+  $('via').textContent=!o?'':o.local?'離線翻譯':o.old?'以前翻過的':o.spare?'備援翻譯':'';
   if(view==='text')drawLangs();
 }
 async function typed(){
@@ -490,7 +498,7 @@ async function voiceDone(text){
   stopVoice();clearTimeout(typeT);
   if(!text)return toast('沒有聽到聲音，請再按一次');
   $('q').value=text;const o=await typed();
-  if(o&&view==='text')say(o.t,o.to);
+  if(o&&view==='text'&&S.speak)say(o.t,o.to);
 }
 const stopAll=()=>{stopLive();stopVoice();stopTalk();stopFree()};
 
@@ -556,7 +564,7 @@ function stopLive(){
   keepLive();
 }
 const keepLive=()=>{if(L.rec&&L.rec.items.length)record(L.rec)};
-function bars(){$('barOn').hidden=!L.on;$('barOff').hidden=L.on;$('meter').hidden=!L.on;$('auto').setAttribute('aria-pressed',S.auto)}
+function bars(){$('barOn').hidden=!L.on;$('barOff').hidden=L.on;$('meter').hidden=!L.on;$('auto').setAttribute('aria-pressed',S.auto);$('only').setAttribute('aria-pressed',S.only);$('live').classList.toggle('only',S.only)}
 const level=x=>$('meter').firstElementChild.style.transform=`scaleX(${x})`;
 function heard(text){
   if(!L.cur){
@@ -732,7 +740,7 @@ const BLOCKS=[
 ['一般',[
  ['check','權限檢查','M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4',()=>{const c=A.check;if(!c||!A.net)return '檢查中';const n=!c.mic+(!c.recog||!c.recog.mic)+!c.tts+(A.net==='down'||A.net==='backup');return n?'!'+n+' 項要處理':'全部正常'}],
  ['look','配色','M12 3a9 9 0 1 0 0 18c2 0 1-2 1-3s1-2 3-2h2c2 0 3-2 3-4 0-5-4-9-9-9zM7.500 11h.01M11 7.500h.01M16 9h.01',()=>LOOK()[1]],
- ['rate','朗讀速度','M4 9v6h4l5 4V5L8 9zM17 8v8M20.500 10v4',()=>RATES.find(x=>x[0]===S.rate)?.[1]||'正常']]],
+ ['rate','朗讀','M4 9v6h4l5 4V5L8 9zM17 8v8M20.500 10v4',()=>S.speak?'速度'+(RATES.find(x=>x[0]===S.rate)?.[1]||'正常'):'不自動唸']]],
 ['翻譯',[
  ['engine','翻譯服務','M4 6h9M8.500 4v2c0 4-2 7-5 8M6 9c1 3 3 5 6 6M11 20l4.500-10L20 20M12.500 17h6',()=>(paid.why?'!':'')+{free:'免費 Google',deepl:'DeepL',google:'Google 官方'}[S.engine]],
  ['offline','離線翻譯','M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14',()=>{const busy=Object.keys(D.dl).filter(k=>MODELS[k]).length,n=new Set([...Offline.have].flatMap(p=>p.split('-')).filter(b=>b!=='en'&&offlineNeeds(b).every(p=>Offline.have.has(p)))).size;return busy?'下載中':n?'已下載 '+n+' 種':'還沒下載'}],
@@ -747,7 +755,7 @@ const BLOCKS=[
  ['about','關於和更新','M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 7.500h.01',()=>U.url?'!有新版 '+U.ver:'v'+VERSION]]],
 ];
 const blockOf=k=>BLOCKS.flatMap(g=>g[1]).find(b=>b[0]===k);
-const wideSet=()=>matchMedia('(min-width:900px) and (min-height:561px) and (orientation:landscape)').matches; // 平板橫放：左邊區塊、右邊內容
+const wideSet=()=>document.documentElement.classList.contains('wide'); // 平板橫放：左邊區塊、右邊內容
 let SB=null; // 目前打開的區塊
 function drawBlocks(){
   if(view!=='set')return;
@@ -768,7 +776,6 @@ function drawBlocks(){
   $('blocks').scrollTop=pos;title();
 }
 function openBlock(k){SB=k;$('setBox').scrollTop=0;drawBlocks();$('setBox').scrollTop=0;if(k==='gloss')drawGloss()}
-matchMedia('(orientation:landscape)').addEventListener('change',drawBlocks);
 function openSet(block=null,first=null){A.first=first;SB=block;show('set');refresh()}
 function resumed(){
   syncHist();if(view==='set')refresh();if(view==='float')drawFloat();checkUpdate();
@@ -866,7 +873,7 @@ function drawTalk(x=0){
 }
 /** 前面說過的話留在上面，可以往回捲 */
 function drawOld(now){
-  const list=(K.rec?.items||[]).filter(i=>i!==now).slice(-40);
+  const list=(K.rec?.items||[]).filter(i=>i!==now).slice(-40);$('talkShare').hidden=!K.rec?.items.length;
   for(const k of ['from','to']){
     const box=half(k).querySelector('.say');half(k).querySelector('.money').hidden=true;
     box.firstElementChild.replaceChildren(...list.map(i=>el('p',(i.k||'from')===k?i.s:i.t)));
@@ -886,7 +893,7 @@ function startFree(){
 }
 const freeSide=k=>HEAR[S.talk[k]]==='yue'?'zh':HEAR[S.talk[k]]; // 模型常把粵語和國語弄混，當成同一邊
 function stopFree(){if(!K.free)return;K.free=false;N.hearStop();awake();drawTalk()}
-const freeLevel=x=>{$('free').style.boxShadow=`inset ${Math.round(x*innerWidth)}px 0 0 #14181d22`};
+const freeLevel=x=>{$('free').style.boxShadow=`inset ${Math.round(x*$('free').offsetWidth)}px 0 0 #14181d22`};
 function freeHeard(d){
   if(!d.s)return;
   const id=c=>c==='yue'?'zh':c,by=c=>['from','to'].find(k=>freeSide(k)===c),k=by(id(d.lang))||by(Offline.base(Offline.guess(d.s)));
@@ -897,6 +904,7 @@ function freeHeard(d){
   const b=half(k).querySelector('.say');b.scrollTop=b.scrollHeight;
   if(d.last){K.now=false;talkDone(k,t)}
 }
+$('talkShare').onclick=()=>N.share(allText(K.rec));
 $('free').onclick=()=>K.free?stopFree():ask('free');
 function stopTalk(){if(!K.on)return;K.on=null;N.unlisten();stopOne();awake();drawTalk()}
 function talkEvent(type,data){
@@ -911,8 +919,8 @@ async function talkDone(k,text){
   if(!text){half(k).querySelector('.s').textContent='';return toast('沒有聽到聲音，請再按一次')}
   const o=k==='from'?'to':'from',it={s:text,t:'…',from:S.talk[k],to:S.talk[o],k};talkShow(it);
   try{it.t=(await translate(text,it.from,it.to)).t}catch(e){it.t='';talkShow(it);return toast('翻不出來，請檢查網路再說一次')}
-  talkShow(it);K.rec.items.push(it);record(K.rec);
-  if(view==='talk'&&!K.on){if(K.free)N.hearPause(true);say(it.t,it.to)}
+  K.rec.items.push(it);talkShow(it);record(K.rec);
+  if(view==='talk'&&!K.on&&S.speak){if(K.free)N.hearPause(true);say(it.t,it.to)}
 }
 /** 說話的那邊看到自己說的話，對面看到譯文 */
 function talkShow(it){
@@ -957,12 +965,18 @@ $('enlarge').onclick=()=>openBig(nowIt());$('fav').onclick=()=>{if(result)toggle
 /* ---- 常用句 ---- */
 let cat=2,phrSeq=0,MY=load('mine',[]); // 0 收藏、1 我的、2 起是內建的分類
 const COL={en:1,ja:2,ko:4};
-function openPhr(){stopAll();if(cat===0&&!F.length)cat=2;show('phrase');drawPhr()}
+function openPhr(){stopAll();if(cat===0&&!F.length)cat=2;$('phrFind').value='';show('phrase');drawPhr()}
 async function drawPhr(){
   const n=++phrSeq,to=S.phrase,box=$('phrList');
-  $('phrTo').firstElementChild.textContent='翻成 '+lang(to)[1];
+  $('phrTo').firstElementChild.textContent='翻成'+short(to);
   $('cats').replaceChildren(...['收藏','我的',...PHRASES.map(p=>p[0])].map((c,i)=>{const b=el('button',c);b.setAttribute('aria-pressed',i===cat);b.onclick=()=>{cat=i;box.scrollTop=0;drawPhr()};return b}));
-  $('mineForm').hidden=cat!==1;
+  const q=$('phrFind').value.trim().toLowerCase();
+  $('cats').hidden=!!q;$('mineForm').hidden=cat!==1||!!q;
+  if(q){ // 找全部的句子，中文和譯文都比對
+    const all=[...phrIts([...MY.map(t=>[t]),...PHRASES.flatMap(p=>p[1])],to),...F].filter(i=>(i.s+'\n'+i.t+'\n'+(i.r||'')).toLowerCase().includes(q)),seen=new Set();
+    const hits=all.filter(i=>{const k=i.s+i.t;return !seen.has(k)&&seen.add(k)});
+    return hits.length?phrRows(hits,false):box.replaceChildren(el('p','找不到「'+$('phrFind').value.trim()+'」','none'));
+  }
   if(cat===0){
     if(!F.length)return box.replaceChildren(el('p','還沒有收藏。翻譯後按星號就會出現在這裡。','none'));
     return phrRows(F);
@@ -986,8 +1000,9 @@ $('mineForm').onsubmit=e=>{
   MY=[t,...MY.filter(x=>x!==t)];save('mine',MY);$('mineIn').value='';drawPhr();
 };
 const CROSS='<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-function phrRows(its){$('phrList').replaceChildren();for(const i of its){Object.assign(work(i),{done:true,tr:i.s,fail:false});addRow(i,$('phrList'));drawRow(i);if(cat===1)mineRow(i)}}
+function phrRows(its,mine=cat===1){$('phrList').replaceChildren();for(const i of its){Object.assign(work(i),{done:true,tr:i.s,fail:false});addRow(i,$('phrList'));drawRow(i);if(mine)mineRow(i)}}
 function mineRow(i){const x=el('button');x.setAttribute('aria-label','刪除這句');x.innerHTML=CROSS;x.onclick=()=>{MY=MY.filter(t=>t!==i.s);save('mine',MY);drawPhr()};work(i).row.classList.add('mine');work(i).row.append(x)}
+$('phrFind').oninput=()=>{$('phrList').scrollTop=0;drawPhr()};
 $('phrTo').onclick=()=>openPick(S.phrase,false,c=>{S.phrase=c;save('set',S);drawPhr()});
 
 /* ---- 懸浮翻譯：螢幕翻譯、即時字幕 ---- */
@@ -1096,12 +1111,14 @@ const RATES=[[.55,'很慢'],[.8,'稍慢'],[1,'正常'],[1.25,'快']];
 const seg=(box,list,now,pick)=>$(box).replaceChildren(...list.map(([v,n])=>{const b=el('button',n);b.setAttribute('role','radio');b.setAttribute('aria-checked',v===now);b.onclick=()=>pick(v);return b}));
 const ENG={free:'不用申請，直接能用。但不是官方開放給 App 的介面，哪天可能失效。',deepl:'到 deepl.com 申請 API 金鑰，貼在下面。沒說完的句子和不支援的語言仍用免費的 Google。',google:'到 Google Cloud 開通 Cloud Translation API 並建立金鑰，貼在下面。超過免費額度會向你收費。'};
 function drawPrefs(){
+  $('autoSay').setAttribute('aria-checked',S.speak);
   seg('rates',RATES,S.rate,v=>{S.rate=v;save('set',S);drawPrefs();drawBlocks();say('你好，很高興認識你','zh-TW')});
   seg('engines',[['free','免費 Google'],['deepl','DeepL'],['google','Google 官方']],S.engine,v=>{S.engine=v;paid.until=0;paid.why='';save('set',S);drawPrefs();drawBlocks()});
   const own=S.engine!=='free',have=own&&N.hasKey(S.engine);
   $('engNote').textContent=ENG[S.engine]+(own&&paid.why?'（目前：'+paid.why+'）':'');
   $('keyBox').hidden=!own;$('key').placeholder=have?'已儲存。要換再貼新的':'貼上金鑰';$('keySave').textContent=have&&!$('key').value?'刪除':'儲存';
 }
+$('autoSay').onclick=()=>{S.speak=!S.speak;save('set',S);drawPrefs();drawBlocks()};
 $('key').oninput=drawPrefs;
 $('keySave').onclick=async()=>{
   const k=$('key').value.trim(),had=N.hasKey(S.engine);$('key').value='';
@@ -1163,8 +1180,8 @@ $('logClear').onclick=()=>{N.clearLog();openLog();toast('已清除')};
     const w=c.width*k,h=c.height*k,W=z.clientWidth,Hh=z.clientHeight;
     x=w<W?(W-w)/2:Math.min(0,Math.max(W-w,x));y=h<Hh?(Hh-h)/2:Math.min(0,Math.max(Hh-h,y));c.style.transform=`translate(${x}px,${y}px) scale(${k})`};
   const at=(px,py,n)=>{n=Math.max(min,Math.min(min*8,n));x=px-(px-x)*n/k;y=py-(py-y)*n/k;k=n;put()};
-  $('pic').onclick=()=>{if(!P.img)return;const p=$('pic');c.width=p.width;c.height=p.height;c.getContext('2d').drawImage(p,0,0);z.hidden=false;min=k=Math.min(z.clientWidth/c.width,z.clientHeight/c.height);x=y=0;put()};
-  z.onpointerdown=e=>{if(e.target.id==='zoomClose')return;z.setPointerCapture(e.pointerId);fs.set(e.pointerId,[e.clientX,e.clientY]);moved=false};
+  $('pic').onclick=()=>{if(!P.img)return;const p=$('pic');c.width=p.width;c.height=p.height;c.getContext('2d').drawImage(p,0,0);z.hidden=false;pickText(null,P.items?.some(i=>i.t));min=k=Math.min(z.clientWidth/c.width,z.clientHeight/c.height);x=y=0;put()};
+  z.onpointerdown=e=>{if(e.target!==c&&e.target!==z)return;z.setPointerCapture(e.pointerId);fs.set(e.pointerId,[e.clientX,e.clientY]);moved=false};
   z.onpointermove=e=>{
     const o=fs.get(e.pointerId);if(!o)return;const n=[e.clientX,e.clientY];
     if(Math.hypot(n[0]-o[0],n[1]-o[1])>3)moved=true;
@@ -1174,8 +1191,25 @@ $('logClear').onclick=()=>{N.clearLog();openLog();toast('已清除')};
   };
   z.onpointerup=z.onpointercancel=e=>{
     const one=fs.size===1;fs.delete(e.pointerId);if(!one||moved||e.type==='pointercancel')return;
-    if(e.timeStamp-last<320){at(e.clientX,e.clientY,k>min*1.5?min:min*3);last=0}else last=e.timeStamp; // 點兩下放大或還原
+    if(e.timeStamp-last<320){at(e.clientX,e.clientY,k>min*1.5?min:min*3);last=0}
+    else{last=e.timeStamp;const i=textAt((e.clientX-x)/k,(e.clientY-y)/k);pickText(i)} // 點一下看那一句，點兩下放大或還原
   };
+  /** 照片座標落在哪一句的框裡；文字可能是斜的 */
+  const textAt=(px,py)=>P.blocks.findIndex(b=>{const dx=px-b.cx,dy=py-b.cy,pad=Math.min(b.w,b.h)*.35;return Math.abs(dx*b.ux+dy*b.uy)<=b.w/2+pad&&Math.abs(dy*b.ux-dx*b.uy)<=b.h/2+pad});
+  let now=null;
+  function pickText(i,hint=false){
+    const b=P.blocks[i],box=$('zoomInfo'),g=c.getContext('2d');now=b&&P.items?.[i]||null;
+    if(P.img&&c.width)g.drawImage($('pic'),0,0);
+    box.hidden=!now&&!hint;box.lastElementChild.hidden=!now;
+    if(!now){box.children[0].textContent=hint?'點照片上的字，可以看原文、朗讀或複製':'';box.children[1].textContent='';return}
+    box.children[0].textContent=now.s;box.children[1].textContent=now.t||'還沒翻好';
+    const w=b.w/2+b.h*.15,h=b.h*.65,at2=(p,q)=>[b.cx+p*b.ux-q*b.uy,b.cy+p*b.uy+q*b.ux];
+    g.beginPath();[[-w,-h],[w,-h],[w,h],[-w,h]].forEach(([p,q],n)=>g[n?'lineTo':'moveTo'](...at2(p,q)));g.closePath();
+    g.lineJoin='round';g.lineWidth=Math.max(4,b.h*.14);g.strokeStyle=LOOK()[4];g.stroke();
+  }
+  const srcOf=t=>known(now.from)?now.from:Offline.guess(t);
+  $('ziSay').onclick=()=>now?.t&&say(now.t.replace(/（約 NT\$.*?）$/,''),now.to);$('ziOrig').onclick=()=>now&&say(now.s,srcOf(now.s));
+  $('ziCopy').onclick=()=>{if(now){N.copy(now.s+'\n'+now.t);toast('已複製原文和譯文')}};$('ziBig').onclick=()=>now&&openBig(now);
   $('zoomClose').onclick=()=>z.hidden=true;
 }
 
@@ -1285,12 +1319,24 @@ $('share').onclick=()=>{if(result)N.share(result.t)};
 $('start').onclick=()=>{stopVoice();ask('live')};
 $('voice').onclick=()=>{if(V.on){const t=$('q').value.trim();t?voiceDone(t):stopVoice()}else ask('voice')};
 const SIZES=[.8,.9,1,1.15,1.3,1.5,1.75,2];
+const tall={}; // 每種螢幕寬度看過最大的高度；打字時鍵盤會把高度變小，不能算進去
+/** A- A+ 調整整個畫面。放大到按鈕快塞不下時介面就停住，只有譯文的字繼續變大。 */
 function size(step=0){
-  if(step)S.sized=true;else if(!S.sized)S.size=Math.min(innerWidth,innerHeight)>=600?1.3:1; // 平板字先放大；按過 A- A+ 就照使用者的
-  const i=Math.max(0,Math.min(SIZES.length-1,(SIZES.includes(S.size)?SIZES.indexOf(S.size):2)+step));
-  S.size=SIZES[i];document.documentElement.style.setProperty('--z',S.size);if(step)save('set',S);
+  const w=innerWidth,h=tall[w]=Math.max(tall[w]||0,innerHeight),root=document.documentElement;
+  if(step)S.sized=true;else if(!S.sized)S.size=Math.min(w,h)>=600?1.3:1; // 平板先放大；按過 A- A+ 就照使用者的
+  const i=Math.max(0,Math.min(SIZES.length-1,(SIZES.includes(S.size)?SIZES.indexOf(S.size):2)+step));S.size=SIZES[i];
+  const u=Math.min(S.size,...(w<=h?[w/300,h/560]:h<500?[h/360]:[w/640,h/440])); // 直放、手機橫放、平板橫放各留多少空間
+  root.style.setProperty('--u',u);root.style.setProperty('--z',S.size/u);if(step)save('set',S);
   $('smaller').disabled=i===0;$('bigger').disabled=i===SIZES.length-1;
+  layout(w/u,innerHeight/u);
 }
+function layout(W,H){
+  const c=document.documentElement.classList,land=W>H,was=wideSet(),tab=W>=600&&H>=440,side=land&&W>=520&&H<440;
+  for(const [k,on] of Object.entries({tiny:W<380,tab,side,wide:land&&W>=640&&H>=440,low:H<=520&&!tab&&!side}))c.toggle(k,on);
+  if(view==='set'&&was!==wideSet())drawBlocks();
+  if(!$('langs').hidden)drawLangs();
+}
+addEventListener('resize',()=>size());
 $('smaller').onclick=()=>size(-1);$('bigger').onclick=()=>size(1);size();
 $('typing').onclick=()=>{stopVoice();$('q').focus()};
 $('takePhoto').onclick=()=>{stopVoice();openPhoto();App.photo(true)};
@@ -1309,6 +1355,7 @@ $('usePack').onclick=()=>{S.pack=!S.pack;M.code=null;save('set',S);drawSet()};
 $('stop').onclick=stopLive;
 $('resume').onclick=()=>startLive(false);
 $('auto').onclick=()=>{S.auto=!S.auto;save('set',S);bars();if(!S.auto){L.queue=[];if(L.speaking){N.hush();nextSpeak()}}};
+$('only').onclick=()=>{S.only=!S.only;save('set',S);bars();$('live').scrollTop=$('live').scrollHeight};
 $('copyAll').onclick=()=>{if(L.rec?.items.length){N.copy(allText(L.rec));toast('已複製全部')}};
 $('shareAll').onclick=()=>{if(L.rec?.items.length)N.share(allText(L.rec))};
 $('openHist').onclick=()=>{stopVoice();$('histFind').value=histKind='';drawHist();show('hist')};
