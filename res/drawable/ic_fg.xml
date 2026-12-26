@@ -1,0 +1,6 @@
+<!-- 藍色指示牌上的一來一回兩個箭頭 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF" android:pathData="M31,41h34v-9l17,14 -17,14v-9H31z" />
+    <path android:fillColor="#FFD400" android:pathData="M77,63H43v-9L26,68l17,14v-9h34z" />
+</vector>

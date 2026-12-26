@@ -1,0 +1,22 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="photo" android:enabled="true" android:icon="@drawable/sc_photo" android:shortcutShortLabel="@string/sc_photo">
+        <intent android:action="com.chi828.livetranslate.OPEN" android:targetPackage="com.chi828.livetranslate" android:targetClass="com.chi828.livetranslate.MainActivity">
+            <extra android:name="go" android:value="photo" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="voice" android:enabled="true" android:icon="@drawable/sc_voice" android:shortcutShortLabel="@string/sc_voice">
+        <intent android:action="com.chi828.livetranslate.OPEN" android:targetPackage="com.chi828.livetranslate" android:targetClass="com.chi828.livetranslate.MainActivity">
+            <extra android:name="go" android:value="voice" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="live" android:enabled="true" android:icon="@drawable/sc_live" android:shortcutShortLabel="@string/sc_live">
+        <intent android:action="com.chi828.livetranslate.OPEN" android:targetPackage="com.chi828.livetranslate" android:targetClass="com.chi828.livetranslate.MainActivity">
+            <extra android:name="go" android:value="live" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="talk" android:enabled="true" android:icon="@drawable/sc_talk" android:shortcutShortLabel="@string/sc_talk">
+        <intent android:action="com.chi828.livetranslate.OPEN" android:targetPackage="com.chi828.livetranslate" android:targetClass="com.chi828.livetranslate.MainActivity">
+            <extra android:name="go" android:value="talk" />
+        </intent>
+    </shortcut>
+</shortcuts>

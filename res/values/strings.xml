@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">即時翻譯-奇奇828</string>
+    <string name="select_label">翻譯</string>
+    <string name="sc_photo">拍照翻譯</string>
+    <string name="sc_voice">語音翻譯</string>
+    <string name="sc_live">連續翻譯</string>
+    <string name="sc_talk">雙人對話</string>
+    <color name="ground">#EAF1F9</color>
+    <color name="sign">#0059B3</color>
+    <style name="App" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/ground</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">@color/ground</item>
+        <item name="android:navigationBarColor">@color/ground</item>
+    </style>
+</resources>

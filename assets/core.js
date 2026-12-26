@@ -1,0 +1,313 @@
+'use strict';
+/* App 畫面（index.html）和懸浮視窗（overlay.html）共用：語言、儲存、翻譯、麥克風、匯率。
+   N 是 Android 提供的功能（Core.java）。每個畫面要自己定義 toast()。 */
+const VERSION='1.0.0';
+addEventListener('error',e=>N.log('畫面錯誤：'+e.message+' '+(e.filename||'').split('/').pop()+':'+e.lineno));
+addEventListener('unhandledrejection',e=>N.log('畫面錯誤：'+(e.reason?.message||e.reason)));
+const $=id=>document.getElementById(id);
+// [翻譯代碼, 名稱（原文 中文）, 語音代碼]；前 20 個是常用語言
+const LANGS=[['zh-TW','繁體中文','zh-TW'],['en','English 英文','en-US'],['ja','日本語 日文','ja-JP'],['ko','한국어 韓文','ko-KR'],
+ ['zh-CN','简体中文','zh-CN'],['yue','廣東話','yue-Hant-HK'],['th','ไทย 泰文','th-TH'],['vi','Tiếng Việt 越南文','vi-VN'],['id','Indonesia 印尼文','id-ID'],
+ ['ms','Melayu 馬來文','ms-MY'],['tl','Filipino 菲律賓文','fil-PH'],['fr','Français 法文','fr-FR'],['de','Deutsch 德文','de-DE'],['es','Español 西班牙文','es-ES'],
+ ['it','Italiano 義大利文','it-IT'],['pt','Português 葡萄牙文','pt-BR'],['ru','Русский 俄文','ru-RU'],['tr','Türkçe 土耳其文','tr-TR'],['ar','العربية 阿拉伯文','ar-EG'],['hi','हिन्दी 印地文','hi-IN']];
+const COMMON=LANGS.length;
+LANGS.push(...`nl|Nederlands 荷蘭文|nl-NL
+pl|Polski 波蘭文|pl-PL
+uk|Українська 烏克蘭文|uk-UA
+cs|Čeština 捷克文|cs-CZ
+sk|Slovenčina 斯洛伐克文|sk-SK
+hu|Magyar 匈牙利文|hu-HU
+ro|Română 羅馬尼亞文|ro-RO
+bg|Български 保加利亞文|bg-BG
+el|Ελληνικά 希臘文|el-GR
+sr|Српски 塞爾維亞文|sr-RS
+hr|Hrvatski 克羅埃西亞文|hr-HR
+sl|Slovenščina 斯洛維尼亞文|sl-SI
+bs|Bosanski 波士尼亞文|bs-BA
+mk|Македонски 馬其頓文|mk-MK
+sq|Shqip 阿爾巴尼亞文|sq-AL
+sv|Svenska 瑞典文|sv-SE
+da|Dansk 丹麥文|da-DK
+no|Norsk 挪威文|nb-NO
+fi|Suomi 芬蘭文|fi-FI
+is|Íslenska 冰島文|is-IS
+et|Eesti 愛沙尼亞文|et-EE
+lv|Latviešu 拉脫維亞文|lv-LV
+lt|Lietuvių 立陶宛文|lt-LT
+be|Беларуская 白俄羅斯文|be-BY
+ca|Català 加泰隆尼亞文|ca-ES
+gl|Galego 加利西亞文|gl-ES
+eu|Euskara 巴斯克文|eu-ES
+ga|Gaeilge 愛爾蘭文|ga-IE
+cy|Cymraeg 威爾斯文|cy-GB
+mt|Malti 馬爾他文|mt-MT
+lb|Lëtzebuergesch 盧森堡文|lb-LU
+iw|עברית 希伯來文|he-IL
+fa|فارسی 波斯文|fa-IR
+ur|اردو 烏爾都文|ur-PK
+ps|پښتو 普什圖文|ps-AF
+ku|Kurdî 庫德文|ku-TR
+bn|বাংলা 孟加拉文|bn-BD
+ta|தமிழ் 坦米爾文|ta-IN
+te|తెలుగు 泰盧固文|te-IN
+mr|मराठी 馬拉地文|mr-IN
+gu|ગુજરાતી 古吉拉特文|gu-IN
+kn|ಕನ್ನಡ 坎那達文|kn-IN
+ml|മലയാളം 馬拉雅拉姆文|ml-IN
+pa|ਪੰਜਾਬੀ 旁遮普文|pa-IN
+ne|नेपाली 尼泊爾文|ne-NP
+si|සිංහල 僧伽羅文|si-LK
+sd|سنڌي 信德文|sd-PK
+my|မြန်မာ 緬甸文|my-MM
+km|ខ្មែរ 高棉文|km-KH
+lo|ລາວ 寮文|lo-LA
+mn|Монгол 蒙古文|mn-MN
+ug|ئۇيغۇرچە 維吾爾文|ug-CN
+kk|Қазақша 哈薩克文|kk-KZ
+uz|Oʻzbek 烏茲別克文|uz-UZ
+ky|Кыргызча 吉爾吉斯文|ky-KG
+tg|Тоҷикӣ 塔吉克文|tg-TJ
+tk|Türkmençe 土庫曼文|tk-TM
+az|Azərbaycan 亞塞拜然文|az-AZ
+hy|Հայերեն 亞美尼亞文|hy-AM
+ka|ქართული 喬治亞文|ka-GE
+jw|Jawa 爪哇文|jv-ID
+su|Sunda 巽他文|su-ID
+ceb|Cebuano 宿霧文|ceb-PH
+mi|Māori 毛利文|mi-NZ
+haw|ʻŌlelo 夏威夷文|haw-US
+sm|Samoan 薩摩亞文|sm-WS
+sw|Kiswahili 斯瓦希里文|sw-KE
+am|አማርኛ 阿姆哈拉文|am-ET
+ha|Hausa 豪薩文|ha-NG
+yo|Yorùbá 約魯巴文|yo-NG
+ig|Igbo 伊博文|ig-NG
+zu|isiZulu 祖魯文|zu-ZA
+xh|isiXhosa 科薩文|xh-ZA
+af|Afrikaans 南非荷蘭文|af-ZA
+so|Soomaali 索馬利文|so-SO
+mg|Malagasy 馬拉加斯文|mg-MG
+ht|Kreyòl 海地克里奧文|ht-HT
+eo|Esperanto 世界語|eo
+la|Latina 拉丁文|la
+tt|Татарча 韃靼文|tt-RU
+or|ଓଡ଼ିଆ 歐迪亞文|or-IN
+as|অসমীয়া 阿薩姆文|as-IN
+yi|ייִדיש 意第緒文|yi
+gd|Gàidhlig 蘇格蘭蓋爾文|gd-GB
+fy|Frysk 弗里西文|fy-NL
+co|Corsu 科西嘉文|co-FR
+ilo|Ilokano 伊洛卡諾文|ilo-PH
+hmn|Hmoob 苗文|hmn
+rw|Kinyarwanda 盧安達文|rw-RW
+sn|chiShona 修納文|sn-ZW
+st|Sesotho 塞索托文|st-ZA
+ny|Chichewa 齊切瓦文|ny-MW
+qu|Runasimi 克丘亞文|qu-PE
+gn|Guarani 瓜拉尼文|gn-PY`.split('\n').map(l=>l.split('|')));
+const short=c=>lang(c)[1].split(' ').pop();
+const lang=c=>LANGS.find(l=>l[0]===c)||[c,c==='auto'?'自動偵測':c,c];
+
+/* ---- 儲存 ---- */
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('手機空間不足，紀錄沒有存到')}};
+const S=Object.assign({text:{from:'auto',to:'en'},live:{from:'en',to:'zh-TW'},talk:{from:'zh-TW',to:'ja'},phrase:'ja',auto:false,pack:true,offline:false,recent:[],ears:true,rate:1,engine:'free'},load('set',{}));
+let H=load('hist',[]);
+const keep=()=>{ // 最多 500 筆；手機給的空間滿了就從最舊的開始丟，不要存不進新的
+  H=H.slice(0,500);
+  for(;;)try{return localStorage.setItem('hist',JSON.stringify(H))}catch(e){
+    if(e.name!=='QuotaExceededError'||H.length<2)return toast('手機空間不足，紀錄沒有存到');
+    H=H.slice(0,Math.floor(H.length*.8));
+  }
+};
+const record=r=>{if(!H.includes(r))H.unshift(r);keep()};
+
+/* ---- 翻譯來源 ---- */
+let httpId=0;const waiting={};
+const http=(url,body)=>new Promise((ok,no)=>{const id=++httpId;waiting[id]=[ok,no];N.http(id,url,body||'')});
+/** 使用者自己申請的官方翻譯服務；金鑰由 Core.java 加上去，這裡看不到 */
+const api=(service,body)=>new Promise((ok,no)=>{const id=++httpId;waiting[id]=[ok,no];N.api(id,service,JSON.stringify(body))});
+function rx(id,status,text){const w=waiting[id];if(!w)return;delete waiting[id];status===200?w[0](text):w[1](Error('HTTP '+status))}
+
+const POS={noun:'名詞',verb:'動詞',adjective:'形容詞',adverb:'副詞',preposition:'介系詞',pronoun:'代名詞',conjunction:'連接詞',interjection:'感嘆詞',abbreviation:'縮寫',phrase:'片語',particle:'助詞',article:'冠詞',prefix:'字首',suffix:'字尾','auxiliary verb':'助動詞'};
+function parseGoogle(json,to){
+  const d=JSON.parse(json),t=d[0].filter(x=>x[0]).map(x=>x[0]).join('');
+  if(!t)throw Error('空白回應');
+  const r=d[0].find(x=>!x[0]&&x[2]);
+  // d[1] 是字典：[[詞性,[譯詞…],[[譯詞,[反查…]]…]]…]，只有查單字時才有
+  const dict=(Array.isArray(d[1])?d[1]:[]).slice(0,4).map(x=>[POS[x[0]]||x[0],(x[2]||[]).slice(0,6).map(w=>w[0]).filter(Boolean)]).filter(x=>x[1].length);
+  return {t,r:/^(zh|yue)/.test(to)||!r||r[2]===t?'':r[2],src:d[2]||'',...(dict.length?{dict}:{})};
+}
+function parseMemory(json){
+  const d=JSON.parse(json);
+  if(+d.responseStatus!==200||!d.responseData.translatedText)throw Error('備援額度用完');
+  return d.responseData.translatedText;
+}
+// MyMemory 一次最多 500 bytes，中文約 160 字
+function chunks(s,n=150){
+  const out=[''];
+  for(const p of s.match(/[^。！？.!?\n]*[。！？.!?\n]+|[^。！？.!?\n]+$/g)||[])
+    for(let i=0;i<p.length;i+=n){const c=p.slice(i,i+n);out.at(-1).length+c.length>n?out.push(c):out[out.length-1]+=c}
+  return out.filter(x=>x.trim());
+}
+let googleDownUntil=0;
+const onBackup=()=>Date.now()<googleDownUntil;
+// 只剩備援網站時額度很少，句子說完才翻
+const saving=(q,from,to)=>onBackup()&&!Offline.can(q,from,to);
+const MAXLEN=20000,PART=4000,CUT=/.{1,4000}(?:\n|$)|.{1,4000}(?:[。！？]|[.!?]\s)|.{1,4000}/gsu;
+/* 剛翻過的句子直接拿來用：對調語言、改長文、重複的句子都不用再問一次網站 */
+const memo=new Map();
+async function cached(q,from,to,draft){
+  const by=draft?'free':S.engine||'free',k=[by,S.offline,from,to,q].join('\n'),m=memo.get(k);
+  if(m){memo.delete(k);memo.set(k,m);return {...m}}
+  const o=await anyTranslate(q,from,to,draft);
+  if(o.by===by){memo.set(k,{...o});if(memo.size>300)memo.delete(memo.keys().next().value)}
+  return o;
+}
+/** 以前翻過、存在紀錄或收藏裡的句子，沒網路時拿出來用 */
+function before(q,from,to){
+  const ok=i=>i.s===q&&i.t;
+  for(const r of H)if(r.to===to&&(from==='auto'||r.from===from||r.from==='auto')){const i=r.items.find(i=>ok(i)&&(!i.to||i.to===to));if(i)return {t:i.t,r:i.r||'',src:r.from}}
+  const f=load('fav',[]).find(i=>ok(i)&&i.to===to);return f?{t:f.t,r:f.r||'',src:f.from}:null;
+}
+/** 翻譯的入口：先套用固定譯名，再翻。draft 是還沒說完的句子，不用官方服務以免浪費額度。 */
+async function translate(q,from,to,draft){
+  if(from===to)return {t:q,r:'',src:from};
+  if(q.length<=PART)return part(q,from,to,draft);
+  let t='',src=''; // 長文分段翻；改其中一段時，其他段直接用剛才的結果
+  for(const p of q.match(CUT)){const s=p.trim();if(!s){t+=p;continue}const o=await part(s,from,to,draft);t+=o.t+p.match(/\s*$/)[0];src=src||o.src}
+  return {t:t.trim(),r:'',src};
+}
+async function part(q,from,to,draft){
+  const g=useTerms(q,from,to),o=await cached(g.q,from,to,draft);
+  for(const u of g.used)if(!has(o.t,u.t)){ // 翻譯把譯名改掉了：看它把這個詞翻成什麼，換回來
+    try{const x=(await cached(u.s,from,to,true)).t.trim();if(x&&has(o.t,x))o.t=swapTerm(o.t,x,u.t)}catch(e){}
+  }
+  return o;
+}
+
+/* ---- 固定譯名：[{s:原文, t:譯文, to:翻成哪種語言（空的是全部）}] ---- */
+let G=load('gloss',[]);
+const termRe=s=>{const e=s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');return new RegExp(/^[A-Za-z0-9]/.test(s)?'(?<![A-Za-z0-9])'+e+'(?![A-Za-z0-9])':e,'gi')};
+const has=(q,s)=>termRe(s).test(q),swapTerm=(q,s,t)=>q.replace(termRe(s),()=>t);
+function useTerms(q,from,to){
+  const used=[],b=Offline.base;
+  for(const g of [...G].sort((x,y)=>y.s.length-x.s.length)){
+    const back=g.to&&b(from)===b(g.to)&&b(to)!==b(g.to),[s,t]=back?[g.t,g.s]:[g.s,g.t]; // 翻回來的時候反過來用
+    if((back||!g.to||b(g.to)===b(to))&&has(q,s)){q=swapTerm(q,s,t);used.push({s,t})}
+  }
+  return {q,used};
+}
+
+/* ---- 官方翻譯服務（要自己申請金鑰） ---- */
+const DL_TO={'zh-TW':'ZH-HANT','zh-CN':'ZH-HANS',en:'EN-US',pt:'PT-BR',no:'NB',iw:'HE'},DL_FROM={'zh-TW':'ZH','zh-CN':'ZH',no:'NB',iw:'HE'};
+const paid={until:0,bad:new Set(),why:''};
+async function official(q,from,to){
+  const lines=q.split('\n'),at=lines.length<=50?lines.map((l,i)=>l.trim()?i:-1).filter(i=>i>=0):null,text=at?at.map(i=>lines[i]):[q];
+  let r;
+  if(S.engine==='deepl'){
+    const d=JSON.parse(await api('deepl',{text,target_lang:DL_TO[to]||to.toUpperCase(),...(from==='auto'?{}:{source_lang:DL_FROM[from]||from.toUpperCase()})})).translations;
+    r={t:d.map(x=>x.text),src:(d[0].detected_source_language||'').toLowerCase()};if(r.src==='zh')r.src='zh-TW';
+  }else{
+    const d=JSON.parse(await api('google',{q:text,target:to,format:'text',...(from==='auto'?{}:{source:from})})).data.translations;
+    r={t:d.map(x=>x.translatedText),src:d[0].detectedSourceLanguage||from};
+  }
+  if(at){at.forEach((i,k)=>lines[i]=r.t[k]);r.t=lines}
+  return {t:r.t.join('\n'),r:'',src:r.src||from,by:S.engine};
+}
+async function tryOfficial(q,from,to){
+  const pair=S.engine+from+to;
+  if(!S.engine||S.engine==='free'||Date.now()<paid.until||paid.bad.has(pair))return null;
+  try{const o=await official(q,from,to);paid.why='';return o}
+  catch(e){
+    const code=+(/\d+/.exec(e.message)||[0])[0];
+    if(code===400)paid.bad.add(pair); // 這個服務不支援這組語言
+    else if(code){paid.until=Date.now()+600e3;paid.why={401:'還沒有填金鑰',403:'金鑰不對，或沒有開通翻譯服務',456:'這個月的額度用完了',429:'用得太快或額度用完了'}[code]||'服務回應 '+code;toast(paid.why+'，先改用免費的 Google')}
+    N.log('官方翻譯 '+S.engine+' 失敗 '+code);return null;
+  }
+}
+
+async function anyTranslate(q,from,to,draft){
+  const local=()=>Offline.can(q,from,to)&&Offline.translate(q,from,to);
+  if(S.offline&&local())return local();
+  if(!draft){const o=await tryOfficial(q,from,to);if(o)return o}
+  if(!onBackup())try{
+    const word=q.length<=30&&!draft&&!/[。！？.!?\n]/.test(q)&&q.split(/\s+/).length<=3; // 單字順便查字典
+    return {...parseGoogle(await http('https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&dt=rm'+(word?'&dt=bd':'')+'&sl='+from+'&tl='+to,'q='+encodeURIComponent(q)),to),by:'free'};
+  }catch(e){googleDownUntil=Date.now()+60000;N.log('Google 翻譯失敗：'+e.message+(Offline.can(q,from,to)?'，改用離線':'，改用備援'))}
+  if(local())return local(); // 連不上時先用手機裡的離線翻譯，再找以前翻過的，最後試備援網站
+  const old=before(q,from,to);if(old)return old;
+  if(q.length>1500)throw Error('太長，備援網站不收');
+  const pair=encodeURIComponent((from==='auto'?'Autodetect':from)+'|'+to);
+  let t='';
+  try{
+    for(const c of chunks(q))t+=parseMemory(await http('https://api.mymemory.translated.net/get?langpair='+pair+'&q='+encodeURIComponent(c)))+(/\n$/.test(c)?'\n':' ');
+  }catch(e){googleDownUntil=0;N.log('備援翻譯也失敗：'+e.message);throw e} // 兩邊都失敗多半是斷網，下次直接從 Google 重試
+  return {t:t.trim(),r:'',src:from};
+}
+
+const A={asr:null,voices:null,check:null,net:null,dl:{},say:{},manual:{},first:null};
+const norm=t=>{ // 各家語音服務的語言代碼寫法不同，先統一
+  const p=t.replace(/_/g,'-').split('-');let l=p[0].toLowerCase();
+  const reg=(p.slice(1).find(x=>/^[a-z]{2}$/i.test(x))||'').toUpperCase(),scr=(p.find(x=>/^han[st]$/i.test(x))||'').toLowerCase();
+  l={cmn:'zh',in:'id',tl:'fil'}[l]||l;if(l==='zh'&&reg==='HK')l='yue';
+  if(l==='zh')l+=scr?scr:reg==='TW'||reg==='MO'?'hant':'hans';
+  return {l,reg};
+};
+function matchTag(code,tags){
+  const a=norm(lang(code)[2]),same=tags.filter(t=>norm(t).l===a.l);
+  return same.find(t=>norm(t).reg===a.reg)||same[0]||null;
+}
+
+/* ---- 麥克風：線上辨識和已下載的套件，一個不行就換另一個 ---- */
+const M={code:null,engine:'main',tried:{}};
+const packReady=c=>A.asr?.installed&&matchTag(c,A.asr.installed);
+function mic(code){
+  if(M.code!==code)Object.assign(M,{code,tried:{},engine:S.pack&&packReady(code)?'pack':'main'});
+  const pack=M.engine==='pack'&&packReady(code);
+  N.listen(pack||lang(code)[2],!!pack);
+}
+function otherEngine(){
+  const o=M.engine==='pack'?'main':'pack';
+  if(M.tried[o]||(o==='pack'&&!packReady(M.code)))return false;
+  M.tried[M.engine]=1;M.engine=o;return true;
+}
+
+/* ---- 匯率：照片裡的外幣換算成台幣（open.er-api.com，每天更新一次） ---- */
+let rate=load('rate',null);
+async function loadRate(){
+  if(rate&&Date.now()-rate.at<12*3600e3)return;
+  try{const d=JSON.parse(await http('https://open.er-api.com/v6/latest/TWD'));if(d.result==='success')save('rate',rate={at:Date.now(),day:d.time_last_update_unix*1000,r:d.rates})}catch(e){} // 沒網路就用上次的
+}
+const UNIT={'日圓':'JPY','日元':'JPY','日幣':'JPY','韓元':'KRW','韓幣':'KRW','韓圜':'KRW','美元':'USD','美金':'USD','人民幣':'CNY','歐元':'EUR','英鎊':'GBP','港幣':'HKD','泰銖':'THB','越南盾':'VND',yen:'JPY',won:'KRW',dollars:'USD',dollar:'USD',euros:'EUR',euro:'EUR',pounds:'GBP',baht:'THB',jpy:'JPY',krw:'KRW',usd:'USD',eur:'EUR',thb:'THB',gbp:'GBP',hkd:'HKD',cny:'CNY','円':'JPY','圓':'JPY','元':'CNY','원':'KRW','บาท':'THB','฿':'THB','₫':'VND','đ':'VND','€':'EUR','£':'GBP','₩':'KRW','US$':'USD','HK$':'HKD','$':'USD','ドル':'USD'};
+const UNITS=Object.keys(UNIT).filter(u=>!/\$/.test(u)).sort((a,b)=>b.length-a.length).map(u=>/^[a-z]+$/.test(u)?u+'\\b':u).join('|');
+const CNAME={JPY:'日圓',CNY:'人民幣',KRW:'韓元',THB:'泰銖',VND:'越南盾',EUR:'歐元',GBP:'英鎊',USD:'美元',HKD:'港幣'};
+/** 找出文字裡的外幣金額，回傳 [{cur,twd}]。place 是照片的語言：'ja' 或 'zh-CN'，用來分辨 ¥ 和「元」。 */
+const TEN={'千':1e3,'万':1e4,'萬':1e4,'만':1e4,'億':1e8,'亿':1e8,'억':1e8};
+function prices(text,place){
+  if(!rate)return [];
+  const out=[],num='(\\d{1,3}(?:[,，]\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?)',add=(n,u,x)=>{
+    const cur=u==='¥'||u==='￥'?(place==='zh-CN'?'CNY':'JPY'):(u==='元'&&place!=='zh-CN')||(u==='圓'&&place==='zh-TW')?null:UNIT[u.toLowerCase()]||UNIT[u],v=+n.replace(/[,，]/g,'')*(TEN[x]||1);
+    if(cur&&rate.r[cur]&&v)out.push({cur,twd:Math.round(v/rate.r[cur])});
+  };
+  for(const m of text.matchAll(new RegExp('(NT\\$|US\\$|HK\\$|[¥￥€£₩฿₫$])\\s*'+num+'(?:\\s*([千万萬億亿만억]))?|'+num+'\\s*([千万萬億亿만억])?\\s*('+UNITS+')','gi')))m[1]?m[1].toUpperCase()!=='NT$'&&add(m[2],m[1],m[3]):add(m[4],m[6],m[5]);
+  return out;
+}
+/** 一句話裡有外幣金額時回傳「NT$…」，沒有就是空的 */
+async function moneyNote(text,place){
+  if(!/\d/.test(text)||!new RegExp('[¥￥€£₩฿₫$]|'+UNITS,'i').test(text))return '';
+  await loadRate();return prices(text,place).slice(0,3).map(x=>'NT$'+x.twd.toLocaleString('en-US')).join(' / ');
+}
+const rateNote=cur=>`1 ${CNAME[cur]} ≈ ${(1/rate.r[cur]).toPrecision(3)} 台幣（${new Date(rate.day).toLocaleDateString('zh-TW',{month:'numeric',day:'numeric'})}，匯率：Exchange Rate API）`;
+
+/* ---- 配色 ---- */
+// [代碼, 名稱, 主色（淺色模式）, 主色（深色模式）, 按鈕色]
+const LOOKS=[['blue','路標藍','#0059b3','#004b98','#ffd400'],
+ ['green','森林綠','#0b6b3a','#085a30','#ffdc4a'],
+ ['teal','湖水青','#006a74','#005660','#ffb866'],
+ ['purple','葡萄紫','#5b3a9e','#4a2f85','#8ff0c4'],
+ ['pink','莓果粉','#b02c62','#8f2551','#ffc9dc'],
+ ['red','朱紅','#b3261e','#921f18','#ffd28a'],
+ ['orange','暖橘','#a04000','#833500','#ffe08a'],
+ ['ink','墨黑','#1d2229','#2b323b','#c8f250']];
+const LOOK=()=>LOOKS.find(l=>l[0]===S.look)||LOOKS[0];

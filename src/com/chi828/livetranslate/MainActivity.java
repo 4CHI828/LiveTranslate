@@ -1,0 +1,403 @@
+package com.chi828.livetranslate;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Matrix;
+import android.media.ExifInterface;
+import android.media.projection.MediaProjectionConfig;
+import android.media.projection.MediaProjectionManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.provider.MediaStore;
+import android.provider.Settings;
+import android.speech.SpeechRecognizer;
+import android.view.View;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+
+/** App 的主畫面。共用功能在 Core，這裡是只有主畫面才做得到的事：要權限、拍照、存檔、接收分享、開懸浮視窗。 */
+public class MainActivity extends Activity {
+    private static final int ASK_MIC = 1, FIX_MIC = 2, CAMERA = 3, GALLERY = 4, SCREEN = 5, SAVE = 6, LOAD = 7, NOTIFY = 8;
+
+    private static final int SIDE = 2400;
+
+    private Core core;
+    private Intent incoming;
+    private String overlayMode, saveText;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        if (state == null) incoming = getIntent();
+        core = new Core(this, "index.html");
+        core.web.addJavascriptInterface(new App(), "App");
+        setContentView(core.web);
+    }
+
+    // ---- 從別的 App 選字、分享，或長按桌面圖示進來 ----
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        incoming = i;
+        core.js("window.ev&&App.ready()");
+    }
+
+    private void deliver() {
+        final Intent i = incoming;
+        incoming = null;
+        if (i == null || i.getAction() == null) return;
+        CharSequence text = i.getCharSequenceExtra(Intent.ACTION_PROCESS_TEXT.equals(i.getAction()) ? Intent.EXTRA_PROCESS_TEXT : Intent.EXTRA_TEXT);
+        final Uri image = Intent.ACTION_SEND.equals(i.getAction()) && String.valueOf(i.getType()).startsWith("image/") ? (Uri) i.getParcelableExtra(Intent.EXTRA_STREAM) : null;
+        if (image != null) loadPhoto(image);
+        else if (text != null) core.emit("text", text.toString());
+        else if (i.getStringExtra("go") != null) core.emit("go", i.getStringExtra("go"));
+    }
+
+    // ---- 拍照 ----
+
+    /** from 是相簿或分享來的圖；null 代表相機剛拍好的那張。 */
+    private void loadPhoto(final Uri from) {
+        core.net.execute(new Runnable() {
+            @Override
+            public void run() {
+                File shot = PhotoProvider.shot(MainActivity.this);
+                try {
+                    if (from != null) Core.copy(getContentResolver().openInputStream(from), new FileOutputStream(shot));
+                    preparePhoto(shot);
+                    core.emit("photo", null);
+                } catch (Exception | OutOfMemoryError e) {
+                    core.log("圖片打不開：" + e.getClass().getSimpleName() + " " + e.getMessage());
+                    core.emit("photoErr", null);
+                } finally {
+                    shot.delete();
+                }
+            }
+        });
+    }
+
+    /** 轉正、縮到 2400 像素以內：放大看得清小字，也不會吃光記憶體。 */
+    private void preparePhoto(File shot) throws IOException {
+        String path = shot.getPath();
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(path, o);
+        if (o.outWidth <= 0) throw new IOException("not an image");
+        int max = Math.max(o.outWidth, o.outHeight);
+        o.inJustDecodeBounds = false;
+        o.inSampleSize = Math.max(1, Integer.highestOneBit(max / SIDE));
+        Bitmap b = BitmapFactory.decodeFile(path, o);
+        Matrix m = new Matrix();
+        float k = Math.min(1f, (float) SIDE / Math.max(b.getWidth(), b.getHeight()));
+        m.setScale(k, k);
+        int turn = new ExifInterface(path).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1);
+        m.postRotate(turn == ExifInterface.ORIENTATION_ROTATE_90 ? 90 : turn == ExifInterface.ORIENTATION_ROTATE_180 ? 180 : turn == ExifInterface.ORIENTATION_ROTATE_270 ? 270 : 0);
+        savePhoto(this, Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true));
+    }
+
+    static void savePhoto(android.content.Context c, Bitmap b) throws IOException {
+        try (OutputStream out = new FileOutputStream(new File(c.getCacheDir(), "photo.jpg"))) {
+            b.compress(Bitmap.CompressFormat.JPEG, 92, out);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        if (result != RESULT_OK) {
+            core.log((code == CAMERA ? "相機" : code == GALLERY ? "相簿" : code == SCREEN ? "螢幕擷取授權" : "檔案") + " 取消，代碼 " + result);
+            return;
+        }
+        if (code == CAMERA) loadPhoto(null);
+        else if (code == GALLERY) loadPhoto(data.getData());
+        else if (code == SCREEN) {
+            startForegroundService(new Intent(this, OverlayService.class).putExtra("mode", overlayMode).putExtra("code", result).putExtra("data", data));
+            moveTaskToBack(true);
+        } else if (code == LOAD) {
+            final Uri u = data.getData();
+            core.net.execute(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        core.emit("restore", Core.read(getContentResolver().openInputStream(u)));
+                    } catch (IOException | RuntimeException | OutOfMemoryError e) {
+                        core.emit("restore", "");
+                    }
+                }
+            });
+        } else if (code == SAVE) {
+            try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
+                out.write(saveText.getBytes("UTF-8"));
+                core.emit("saved", null);
+            } catch (IOException | RuntimeException e) {
+                core.emit("saveErr", null);
+            }
+        }
+    }
+
+    // ---- 給網頁呼叫 ----
+
+    private class App {
+        /** 網頁載入好了，可以處理分享進來的內容。 */
+        @JavascriptInterface
+        public void ready() {
+            ui(new Runnable() { @Override public void run() { deliver(); } });
+        }
+
+        @JavascriptInterface
+        public void askMic() {
+            ui(new Runnable() {
+                @Override
+                public void run() {
+                    if (core.hasMic(getPackageName())) core.emit("granted", null);
+                    else requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, ASK_MIC);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void fixMic() {
+            ui(new Runnable() { @Override public void run() { requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, FIX_MIC); } });
+        }
+
+        @JavascriptInterface
+        public void photo(final boolean camera) {
+            ui(new Runnable() {
+                @Override
+                public void run() {
+                    Intent i;
+                    if (camera) {
+                        i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, PhotoProvider.URI)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                        i.setClipData(ClipData.newRawUri("", PhotoProvider.URI)); // 有些相機 App 只看這裡的授權
+                    } else {
+                        i = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
+                    }
+                    try {
+                        startActivityForResult(i, camera ? CAMERA : GALLERY);
+                    } catch (ActivityNotFoundException e) {
+                        core.emit("photoErr", null);
+                    }
+                }
+            });
+        }
+
+        /** 狀態列和導覽列跟著畫面底色走。 */
+        @JavascriptInterface
+        public void tint(final int color, final boolean darkIcons) {
+            ui(new Runnable() {
+                @Override
+                public void run() {
+                    getWindow().setStatusBarColor(color);
+                    getWindow().setNavigationBarColor(color);
+                    getWindow().getDecorView().setBackgroundColor(color);
+                    // 0x10 = SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR（API 26）
+                    getWindow().getDecorView().setSystemUiVisibility(darkIcons ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | 0x10 : 0);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void awake(final boolean on) {
+            ui(new Runnable() {
+                @Override
+                public void run() {
+                    if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                }
+            });
+        }
+
+        /** 分享翻好的照片。 */
+        @JavascriptInterface
+        public void shareImage(final String base64) {
+            core.net.execute(new Runnable() {
+                @Override
+                public void run() {
+                    try (OutputStream out = new FileOutputStream(PhotoProvider.done(MainActivity.this))) {
+                        out.write(android.util.Base64.decode(base64, android.util.Base64.DEFAULT));
+                    } catch (IOException | IllegalArgumentException e) {
+                        core.log("分享圖片失敗：" + e);
+                        core.emit("note", "圖片存不進去，請檢查手機空間");
+                        return;
+                    }
+                    ui(new Runnable() {
+                        @Override
+                        public void run() {
+                            Intent i = new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, PhotoProvider.DONE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            i.setClipData(ClipData.newRawUri("", PhotoProvider.DONE)); // 分享選單也要這個才讀得到縮圖
+                            startActivity(Intent.createChooser(i, null));
+                        }
+                    });
+                }
+            });
+        }
+
+        /** 懸浮視窗正在做什麼：screen、caption 或空字串。 */
+        @JavascriptInterface
+        public String overlayMode() {
+            return OverlayService.running;
+        }
+
+        @JavascriptInterface
+        public void stopOverlay() {
+            stopService(new Intent(MainActivity.this, OverlayService.class));
+        }
+
+        /** mode：screen = 螢幕翻譯，caption = 內部聲音字幕，mic = 麥克風字幕。 */
+        @JavascriptInterface
+        public void startOverlay(final String mode) {
+            ui(new Runnable() {
+                @Override
+                public void run() {
+                    if (Build.VERSION.SDK_INT < 29) {
+                        core.emit("note", "這個功能需要 Android 10 以上");
+                    } else if (!Settings.canDrawOverlays(MainActivity.this)) {
+                        core.log("懸浮視窗還沒允許");
+                        core.emit("note", "請允許「顯示在其他應用程式上層」，再回來按一次");
+                        core.open(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())), new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION));
+                    } else if (mode.equals("mic")) {
+                        startForegroundService(new Intent(MainActivity.this, OverlayService.class).putExtra("mode", mode));
+                        moveTaskToBack(true);
+                    } else {
+                        overlayMode = mode;
+                        MediaProjectionManager m = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
+                        startActivityForResult(Build.VERSION.SDK_INT >= 34 ? m.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay()) : m.createScreenCaptureIntent(), SCREEN);
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void save(final String name, final String text) {
+            ui(new Runnable() {
+                @Override
+                public void run() {
+                    saveText = text;
+                    try {
+                        startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, name), SAVE);
+                    } catch (ActivityNotFoundException e) {
+                        core.emit("saveErr", null);
+                    }
+                }
+            });
+        }
+
+        /** 選備份檔，內容用 ev('restore', …) 交給網頁。 */
+        @JavascriptInterface
+        public void load() {
+            ui(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), LOAD);
+                    } catch (ActivityNotFoundException e) {
+                        core.emit("saveErr", null);
+                    }
+                }
+            });
+        }
+
+        /** 第一次下載模型時問一次，才看得到通知列的進度；不給也能下載。 */
+        @JavascriptInterface
+        public void askNotify() {
+            ui(new Runnable() {
+                @Override
+                public void run() {
+                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFY);
+                }
+            });
+        }
+
+        /** 下載新版並打開安裝畫面；系統會核對簽章，不是同一把金鑰簽的裝不進來。 */
+        @JavascriptInterface
+        public void update(final String url) {
+            core.net.execute(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        final File apk = PhotoProvider.update(MainActivity.this);
+                        apk.delete();
+                        Models.fetch(url, apk, 0, new Models.Progress() {
+                            int last = -1;
+
+                            @Override
+                            public void on(long done, long total) {
+                                int pct = total > 0 ? (int) (done * 100 / total) : 0;
+                                if (pct != last) core.emit("update", last = pct);
+                            }
+                        });
+                        core.emit("update", 100);
+                        core.open(new Intent(Intent.ACTION_VIEW).setDataAndType(PhotoProvider.UPDATE, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+                    } catch (IOException e) {
+                        core.emit("update", -1);
+                    }
+                }
+            });
+        }
+
+        private void ui(Runnable r) {
+            runOnUiThread(r);
+        }
+    }
+
+    // ---- 生命週期 ----
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] names, int[] results) {
+        if (code == NOTIFY) return;
+        boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+        core.log("麥克風權限 " + (ok ? "允許" : "拒絕"));
+        if (code == FIX_MIC) {
+            // 拒絕過兩次後系統不會再問，只能到設定頁開
+            if (!ok && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) core.openAppSettings(getPackageName());
+            core.sendCheck();
+        } else if (ok) core.emit("granted", null);
+        else core.emit("err", SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        core.refreshTts();
+        core.emit("resume", null);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        core.unlisten(); // 系統不讓背景 App 用麥克風
+        core.stopCue();
+        core.emit("pause", null);
+    }
+
+    @Override
+    public void onBackPressed() {
+        core.web.evaluateJavascript("back()", new ValueCallback<String>() {
+            @Override
+            public void onReceiveValue(String handled) {
+                if (!"true".equals(handled)) finish();
+            }
+        });
+    }
+
+    @Override
+    protected void onDestroy() {
+        core.shutdown();
+        super.onDestroy();
+    }
+}
