@@ -106,7 +106,7 @@ footer p{max-width:none;margin-bottom:6px}
     <h1>即時翻譯-奇奇828</h1>
     <p>打字、說話、拍照都能翻，也能一邊聽一邊翻。支援 114 種語言，下載後沒網路也能用。</p>
     <a class="get" id="dl" href="https://github.com/4CHI828/LiveTranslate/releases/latest">下載 App<small id="sz">約 41.5 MB</small></a>
-    <p class="soft">最新版本 <span id="ver">v1.0.0</span>，Android 8 以上的手機和平板。免費，沒有廣告，不用註冊。<a href="https://github.com/4CHI828/LiveTranslate/releases">所有版本</a></p>
+    <p class="soft">最新版本 <span id="ver">v1.0.1</span>，Android 8 以上的手機和平板。免費，沒有廣告，不用註冊。<a href="https://github.com/4CHI828/LiveTranslate/releases">所有版本</a></p>
   </div>
   <div>
     <div class="sign" id="demo" aria-live="polite">
@@ -133,7 +133,7 @@ footer p{max-width:none;margin-bottom:6px}
     <li>第一次用語音時，手機會要麥克風權限，按允許。</li>
     <li>到「設定 → 權限檢查」，四項都打勾就可以用了。有紅色的項目，按旁邊的按鈕處理。</li>
   </ol>
-  <div class="note"><p><b>這是剛發布的第一版。</b>語音、相機、螢幕翻譯和即時字幕還沒在各種手機上測過。遇到問題，請照<a href="#report">這裡的方法</a>回報。</p></div>
+  <div class="note"><p><b>這個 App 剛發布不久。</b>語音、相機、螢幕翻譯和即時字幕還沒在各種手機上測過。遇到問題，請照<a href="#report">這裡的方法</a>回報。</p></div>
 </section>
 
 <section id="which">
@@ -171,6 +171,7 @@ footer p{max-width:none;margin-bottom:6px}
     <h2 id="voice">語音翻譯</h2>
     <p>按一下，說一句，說完會自動翻好並唸出來。</p>
     <p>聽哪種語言，看上面左邊選的是什麼。選「自動偵測」時會聽中文；如果右邊是中文，就會聽英文。要聽日文，先把左邊選成日文。</p>
+    <p>手機的語音辨識不能用，或沒有網路時，會自動改用離線語音模型，要先在「設定 → 離線語音模型」下載。</p>
     <h2 id="live" style="margin-top:44px">連續翻譯</h2>
     <p>手機一直聽，話還沒說完就先顯示譯文，說完自動接下一句。</p>
     <ul>
@@ -263,7 +264,7 @@ footer p{max-width:none;margin-bottom:6px}
       <tr><th>文字、照片的譯文</th><td data-k="先下載">離線翻譯</td><td data-k="支援">28 種，見下面的<a href="#langs">語言</a></td></tr>
       <tr><th>拍照認字</th><td data-k="先下載">中文、日文、英文字母內建</td><td data-k="支援">韓文、泰文、俄文、希臘文等要另外下載</td></tr>
       <tr><th>連續翻譯、免按對話、手機聲音的字幕</th><td data-k="先下載">離線語音模型</td><td data-k="支援">中文、粵語、英文、日文、韓文</td></tr>
-      <tr><th>語音翻譯</th><td data-k="先下載">語音套件的「聽」</td><td data-k="支援">看手機有沒有提供，需要 Android 13 以上</td></tr>
+      <tr><th>語音翻譯</th><td data-k="先下載">語音套件的「聽」，或離線語音模型</td><td data-k="支援">語音套件看手機有沒有提供；離線語音模型支援中文、粵語、英文、日文、韓文</td></tr>
       <tr><th>把譯文唸出來</th><td data-k="先下載">語音套件的「唸」</td><td data-k="支援">看手機的朗讀引擎</td></tr>
     </tbody>
   </table></div>
@@ -287,7 +288,7 @@ footer p{max-width:none;margin-bottom:6px}
   <p>先到「設定 → 權限檢查」看有沒有紅色的項目，大部分問題在那裡就能解決。</p>
   <div class="faq">
   <details open><summary>按了語音翻譯，沒有反應</summary>
-    <p>語音辨識多半是由 Google App 處理，它也需要麥克風權限。到「設定 → 權限檢查」，把「麥克風」和「語音辨識服務」處理到打勾。</p></details>
+    <p>語音辨識多半是由 Google App 處理，它也需要麥克風權限。到「設定 → 權限檢查」，把「麥克風」和「語音辨識服務」處理到打勾。還是不行的話，下載「設定 → 離線語音模型」，中文、粵語、英文、日文、韓文就不用靠手機的語音辨識。</p></details>
   <details><summary>顯示翻不出來，請檢查網路</summary>
     <p>App 預設用 Google 翻譯的免費網頁介面，不是官方提供給 App 的服務，短時間翻太多可能會被限流，過一會兒就好。先下載離線翻譯的話，連不上時會自動改用離線的。也可以在「設定 → 翻譯服務」填自己申請的 DeepL 或 Google Cloud 金鑰。</p></details>
   <details><summary>有翻譯，但不會唸出來</summary>

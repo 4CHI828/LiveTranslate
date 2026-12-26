@@ -319,7 +319,7 @@ body:has(:is(#setView,#histView,#pickView,#floatView,#phraseView,#logView):not([
   <section data-b="rate" hidden><h2>朗讀速度</h2><div id="rates" class="seg" role="radiogroup" aria-label="朗讀速度"></div></section>
   <section data-b="engine" hidden><h2>翻譯服務</h2><p id="engNote"></p><div id="engines" class="seg" role="radiogroup" aria-label="翻譯服務"></div>
   <div id="keyBox" class="keyrow" hidden><input id="key" class="find" type="password" placeholder="貼上金鑰" aria-label="金鑰" autocomplete="off"><button id="keySave" class="act">儲存</button></div></section>
-  <section data-b="ears" hidden><h2>離線語音模型</h2><p>一直聽不會中斷，每句之間不漏字，也能自動分辨是誰在說哪種語言。支援中文、粵語、英文、日文、韓文。</p>
+  <section data-b="ears" hidden><h2>離線語音模型</h2><p>一直聽不會中斷，每句之間不漏字，也能自動分辨是誰在說哪種語言。手機的語音辨識不能用時，語音翻譯和雙人對話也會改用它。支援中文、粵語、英文、日文、韓文。</p>
   <button id="useEars" class="sw" role="switch">連續翻譯用這個模型聽<i></i></button><div id="earsRow"></div></section>
   <section data-b="packs" hidden><h2>語音套件</h2><p>「聽」是語音辨識，「唸」是朗讀。下載後聽和唸不用連網，翻譯還是要連網。</p>
   <button id="usePack" class="sw" role="switch">優先用已下載的套件聽<i></i></button>
@@ -479,13 +479,13 @@ const V={on:false,from:''};
 function startVoice(){
   V.from=S.text.from!=='auto'?S.text.from:S.text.to==='zh-TW'?'en':'zh-TW';
   V.on=true;N.log('語音翻譯 '+V.from+'→'+S.text.to);draft=null;$('q').value='';$('q').blur();clearTimeout(typeT);typed();
-  drawVoice();N.hush();awake();mic(V.from);
+  drawVoice();N.hush();awake();hearOne(V.from);
 }
 function drawVoice(x=0){
   $('voice').setAttribute('aria-pressed',V.on);$('voice').lastElementChild.textContent=V.on?'停止':'語音翻譯';$('voice').style.setProperty('--lv',x);
-  $('q').placeholder=V.on?'請說 '+short(V.from)+'…':'輸入文字，會邊打邊翻';
+  $('q').placeholder=!V.on?'輸入文字，會邊打邊翻':E.on&&!E.ready?'正在載入語音模型…':'請說 '+short(V.from)+'…';
 }
-function stopVoice(){if(!V.on)return;V.on=false;N.unlisten();awake();drawVoice()}
+function stopVoice(){if(!V.on)return;V.on=false;N.unlisten();stopOne();awake();drawVoice()}
 async function voiceDone(text){
   stopVoice();clearTimeout(typeT);
   if(!text)return toast('沒有聽到聲音，請再按一次');
@@ -493,6 +493,35 @@ async function voiceDone(text){
   if(o&&view==='text')say(o.t,o.to);
 }
 const stopAll=()=>{stopLive();stopVoice();stopTalk();stopFree()};
+
+/* ---- 手機的語音辨識不能用時，語音翻譯和對話改用離線語音模型聽一句 ---- */
+const E={on:false,ready:false,c:'',timer:0,until:0};
+const canOne=c=>Have.asr&&!!HEAR[c];
+/** 沒有網路，或 5 分鐘內才失敗過，就直接用模型，不用再等一次失敗 */
+function hearOne(c){canOne(c)&&!packReady(c)&&(navigator.onLine===false||Date.now()<E.until)?startOne(c):mic(c)}
+function startOne(c){
+  N.log('改用離線語音模型聽 '+c);N.unlisten();
+  Object.assign(E,{on:true,ready:false,c,until:Date.now()+5*60e3});if(V.on)drawVoice();
+  (c==='zh-TW'?loadZh().catch(()=>{}):Promise.resolve()).then(()=>{if(E.on&&E.c===c)N.hearMic(HEAR[c])});
+}
+function stopOne(){if(!E.on)return;E.on=false;clearTimeout(E.timer);N.hearStop()}
+function oneEvent(type,d){
+  if(type==='cueErr'){E.until=0;stopVoice();stopTalk();return toast('離線語音停止了：'+d)}
+  if(type==='cueState'){
+    if(d!=='on')return;
+    E.ready=true;if(V.on)drawVoice();
+    E.timer=setTimeout(()=>{if(E.on)V.on?voiceDone(''):K.on&&talkDone(K.on,'')},12000);return; // 一直沒人說話
+  }
+  if(!d.s)return;
+  clearTimeout(E.timer);const t=hearText(d.s,E.c);
+  if(V.on){$('q').value=t;d.last?voiceDone(t):typeSoon()}else if(K.on)d.last?talkDone(K.on,t):talkEvent('partial',t);
+}
+/** 還沒聽到半個字就出錯，才換模型重聽；聽到一半的照原本的方式收尾 */
+function rescue(){
+  const c=V.on?V.from:K.on?S.talk[K.on]:'',said=V.on?$('q').value:K.on?half(K.on).querySelector('.t').textContent:'';
+  if(!c||E.on||said.trim()||!canOne(c))return false;
+  startOne(c);return true;
+}
 
 /* ---- 連續翻譯 ---- */
 const L={on:false,rec:null,cur:null,fails:0,timer:0,queue:[],speaking:false};
@@ -599,9 +628,11 @@ function ev(type,data){
   if(type==='check'||type==='asr'||type==='voices'||type==='pack')return onSetup(type,data);
   if(type==='noTts'){toast('手機沒有「'+short(LANGS.find(l=>l[2]===data)[0])+'」的朗讀語音，可到「設定」下載')}
   if(type==='spoken'||type==='noTts'){if(L.on&&L.speaking)nextSpeak();if(K.free)N.hearPause(false);return}
-  if(type==='err'&&data!==6&&data!==7&&data!==9&&data!==3&&busy()&&otherEngine())return again();
+  if(type==='err'&&data!==6&&data!==7&&data!==9&&data!==3&&busy()&&(otherEngine()?(again(),true):rescue()))return;
   if(type==='err'&&FATAL[data]){
-    stopAll();toast(FATAL[data]);
+    stopAll();
+    if(data!==3&&data!==9&&HEAR[M.code]&&!Have.asr&&A.asr?.error!==undefined){toast('手機的語音辨識聽不了'+short(M.code)+'，下載離線語音模型就可以');return openSet('ears')}
+    toast(FATAL[data]);
     if(data!==3)data===9||data==='none'?openSet('check'):openSet('packs',M.code);
     return;
   }
@@ -630,6 +661,7 @@ function ev(type,data){
 
 /** 離線語音模型聽到的內容 */
 function onCue(type,d){
+  if(E.on)return oneEvent(type,d);
   if(type==='cueErr'){
     if(K.free){stopFree();return toast('離線語音停止了：'+d)}
     if(L.on){L.ear=null;L.noEar=true;toast('離線語音不能用，改用手機的語音辨識');listen()}
@@ -792,7 +824,7 @@ function drawSet(){
   const used=[A.first,S.text.from,S.text.to,S.live.from,S.live.to,S.talk.from,S.talk.to,...S.recent],order=LANGS.filter((l,i)=>A.more||i<COMMON||used.includes(l[0])).sort((a,b)=>(used.includes(b[0])-used.includes(a[0])));
   const box=$('packs'),top=el('div',null,'pk top');top.append(el('span','語言'),el('span','聽'),el('span','唸'));
   box.replaceChildren();
-  if(A.asr?.error!==undefined){const p=el('p','這支手機的語音服務不提供在 App 裡下載「聽」的套件，要到系統的語音設定下載。');box.append(p,button('打開語音設定',()=>N.voiceSettings()))}
+  if(A.asr?.error!==undefined){const p=el('p',Have.asr?'這支手機的語音服務不讓 App 下載「聽」的套件。中文、粵語、英文、日文、韓文會自動改用離線語音模型。':'這支手機的語音服務不讓 App 下載「聽」的套件。中文、粵語、英文、日文、韓文可以改用離線語音模型，一樣不用連網。');box.append(p,...(Have.asr?[]:[button('下載離線語音模型',()=>openBlock('ears'))]),button('打開語音設定',()=>N.voiceSettings()))}
   box.append(top,...order.map(([code,name])=>{
     const d=el('div',null,'pk');d.append(el('span',name),hearState(code),sayState(code));return d}));
   if(!A.more)box.append(button('顯示全部 '+LANGS.length+' 種語言',()=>{A.more=true;drawSet()}));
@@ -802,7 +834,7 @@ function hearState(c){
   const a=A.asr,dl=A.dl[c];
   if(!a)return el('span','檢查中');
   if(dl)return el('span',dl.pct?'下載中 '+dl.pct+'%':'下載中…','have');
-  if(a.error!==undefined)return el('span','—');
+  if(a.error!==undefined)return el('span',canOne(c)?'用離線模型':HEAR[c]?'要離線模型':'—',canOne(c)?'have':'');
   if(matchTag(c,a.installed))return el('span','已安裝','have');
   if(matchTag(c,a.pending))return el('span','等待下載','have');
   const t=matchTag(c,a.supported);
@@ -842,7 +874,7 @@ function drawOld(now){
   }
 }
 const blank=k=>half(k).querySelector('.t').textContent=half(k).querySelector('.s').textContent='';
-function startTalk(k){stopFree();stopTalk();N.hush();drawOld();blank(k==='from'?'to':'from');K.on=k;half(k).querySelector('.t').textContent='';half(k).querySelector('.s').textContent='…';drawTalk();awake();mic(S.talk[k])}
+function startTalk(k){stopFree();stopTalk();N.hush();drawOld();blank(k==='from'?'to':'from');K.on=k;half(k).querySelector('.t').textContent='';half(k).querySelector('.s').textContent='…';drawTalk();awake();hearOne(S.talk[k])}
 /* 免按：兩邊的語言都要是離線模型聽得懂的，模型會說出這句是哪種語言 */
 function startFree(){
   if(!Have.asr){toast('要先下載離線語音模型');openSet('ears');return}
@@ -866,7 +898,7 @@ function freeHeard(d){
   if(d.last){K.now=false;talkDone(k,t)}
 }
 $('free').onclick=()=>K.free?stopFree():ask('free');
-function stopTalk(){if(!K.on)return;K.on=null;N.unlisten();awake();drawTalk()}
+function stopTalk(){if(!K.on)return;K.on=null;N.unlisten();stopOne();awake();drawTalk()}
 function talkEvent(type,data){
   const k=K.on,t=half(k).querySelector('.t');
   if(type==='level')return drawTalk(data);
@@ -991,7 +1023,7 @@ function onModel(type,d){
     if(d.state==='error')toast('下載失敗：'+(d.why||'請檢查網路')+'。再按一次會接著下載');
     awake();if(!Object.keys(D.dl).length){if(d.state==='done')toast('離線模型下載完成')}
   }
-  if(view==='set')drawModels();if(view==='float')drawFloat();
+  if(view==='set')type==='models'?drawSet():drawModels();if(view==='float')drawFloat();
   if(P.want&&type==='model'&&d.id==='ocr-'+P.want){if(d.state==='progress')picMsg('正在下載'+OCRX[P.want].name+'認字模型 '+d.pct+'%');else if(d.state!=='done')picMsg('下載失敗，點這裡再試一次')}
   if(P.want&&type==='models'&&Have.ocr.has(P.want)){P.want=null;readPhoto()}
 }
@@ -1021,8 +1053,8 @@ function readyList(c){
   else if(!lack.length)add('翻譯',true,b==='en'||MODELS[b+'-en']?'雙向都可以':'只能翻成'+short(c));
   else{const p=pct(lack);add('翻譯',false,p||'還沒下載，'+mb(lack)+' MB',p?null:()=>lack.forEach(getPair),mb(lack))}
   if(HEAR[c]){const p=pct(['asr']);add('聽：連續翻譯、免按對話',Have.asr,Have.asr?'已下載':p||'還沒下載，163 MB',p?null:()=>getModel('asr',[]),163)}
-  const a=A.asr,t=a&&matchTag(c,a.supported||[]),got=!!packReady(c),wait=A.dl[c]||(a?.pending&&matchTag(c,a.pending));
-  add('聽：語音翻譯',got,got?'已安裝':wait?'下載中':t?'還沒下載':a?'手機沒有這個套件，要連網':'檢查中',!wait&&t?()=>{A.dl[c]={pct:0,since:Date.now()};N.getPack(t)}:null);
+  const a=A.asr,t=a&&matchTag(c,a.supported||[]),got=!!packReady(c)||canOne(c),wait=A.dl[c]||(a?.pending&&matchTag(c,a.pending));
+  add('聽：語音翻譯',got,packReady(c)?'已安裝':got?'用離線語音模型':wait?'下載中':t?'還沒下載':!a?'檢查中':HEAR[c]?'手機沒有這個套件，下載上面的模型就能用':'手機沒有這個套件，要連網',!wait&&t?()=>{A.dl[c]={pct:0,since:Date.now()};N.getPack(t)}:null);
   const vs=(A.voices||[]).filter(v=>v[2]),v=matchTag(c,vs.map(v=>v[0])),has=!!hasVoice(c);
   add('唸',has,has?'已安裝':A.say[c]?'下載中':v?'還沒下載':A.voices?'手機沒有這個語音，要連網':'檢查中',!A.say[c]&&v?()=>{A.say[c]=Date.now();N.getVoice(vs.find(x=>x[0]===v)[3]);onSetup('voices',A.voices)}:null);
   const o=ocrNeed(c),id='ocr-'+o;

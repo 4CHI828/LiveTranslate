@@ -206,6 +206,18 @@ class Core extends ContextWrapper implements RecognitionListener {
         return s.length() == 0 ? "（一個都沒有）" : s.toString().trim();
     }
 
+    /** 代表「裝置內建的離線辨識」，不是真的套件。有些手機用套件名稱查不到語言，要從這裡查。 */
+    private static final ComponentName ON_DEVICE = new ComponentName("裝置內建辨識", "on-device");
+
+    private boolean hasOnDevice() {
+        return Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(this);
+    }
+
+    private SpeechRecognizer create(ComponentName c) {
+        if (c == null) return SpeechRecognizer.createSpeechRecognizer(this);
+        return c.equals(ON_DEVICE) ? SpeechRecognizer.createOnDeviceSpeechRecognizer(this) : SpeechRecognizer.createSpeechRecognizer(this, c);
+    }
+
     private ComponentName recognizer() {
         List<ComponentName> l = recognizers(GOOGLE_APP, GOOGLE_TTS, "com.google.android.as");
         return l.isEmpty() ? null : l.get(0);
@@ -219,7 +231,7 @@ class Core extends ContextWrapper implements RecognitionListener {
                 emit("err", "none");
                 return;
             }
-            sr = c == null ? SpeechRecognizer.createSpeechRecognizer(this) : SpeechRecognizer.createSpeechRecognizer(this, c);
+            sr = create(c);
             sr.setRecognitionListener(this);
             srService = c;
         }
@@ -314,17 +326,29 @@ class Core extends ContextWrapper implements RecognitionListener {
             return;
         }
         if (packSr != null) askPacks(packSr, packService, new ArrayList<ComponentName>());
-        else nextPack(recognizers(GOOGLE_TTS, "com.google.android.as", GOOGLE_APP));
+        else {
+            List<ComponentName> l = recognizers(GOOGLE_TTS, "com.google.android.as", GOOGLE_APP);
+            if (hasOnDevice()) l.add(ON_DEVICE);
+            nextPack(l);
+        }
     }
 
     private void nextPack(List<ComponentName> left) {
         if (left.isEmpty()) {
-            log("語音套件：沒有服務可以查詢，手機上的辨識服務有 " + services());
+            log("語音套件：沒有服務可以查詢，手機上的辨識服務有 " + services() + "，裝置內建辨識" + (hasOnDevice() ? "有" : "沒有"));
             emit("asr", error(14));
             return;
         }
         ComponentName c = left.remove(0);
-        askPacks(SpeechRecognizer.createSpeechRecognizer(this, c), c, left);
+        SpeechRecognizer r;
+        try {
+            r = create(c);
+        } catch (RuntimeException e) { // 系統說有、實際上建不起來
+            log("語音套件：" + c.getPackageName() + " " + e);
+            nextPack(left);
+            return;
+        }
+        askPacks(r, c, left);
     }
 
     private void askPacks(final SpeechRecognizer r, final ComponentName c, final List<ComponentName> left) {

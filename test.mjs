@@ -312,8 +312,8 @@ await off.scrollIntoViewIfNeeded();await p.screenshot({path:'build/29-offline.pn
 await p.evaluate(()=>{HAVE=['ja-en','en-ja','zh-en','en-zh'].flatMap(p=>Object.values(MODELS[p].f).flat().map(f=>p+'/'+f[0]));for(const i of ['ja-en','en-ja','zh-en','en-zh'])ev('model',{id:i,state:'done',pct:100});ev('models',HAVE)});
 assert.match(await off.textContent(),/已下載，10[45] MB刪除/);
 // 更新
-await sec(p,'about');assert.match(await p.textContent('#about'),/檢查更新/);await p.evaluate(()=>{REL={tag_name:'v1.0.1',assets:[{name:'LiveTranslate-chi828-v1.0.1.apk',browser_download_url:'https://x/a.apk'}]}});
-await p.locator('#about button').click();await wait(100);assert.match(await p.textContent('#about'),/更新到 1\.0\.1/);await p.evaluate(()=>back());assert.match(await p.locator('#blocks [data-b="about"]').textContent(),/有新版 1\.0\.1/);await p.evaluate(()=>back());
+await sec(p,'about');assert.match(await p.textContent('#about'),/檢查更新/);await p.evaluate(()=>{REL={tag_name:'v9.0.1',assets:[{name:'LiveTranslate-chi828-v9.0.1.apk',browser_download_url:'https://x/a.apk'}]}});
+await p.locator('#about button').click();await wait(100);assert.match(await p.textContent('#about'),/更新到 9\.0\.1/);await p.evaluate(()=>back());assert.match(await p.locator('#blocks [data-b="about"]').textContent(),/有新版 9\.0\.1/);await p.evaluate(()=>back());
 assert.equal(await p.isVisible('#upd'),true);await p.click('#upd');assert.deepEqual((await log(p,'update')).at(-1),['update','https://x/a.apk']);
 await p.evaluate(()=>ev('update',45));assert.equal(await p.textContent('#upd'),'45%');await p.screenshot({path:'build/30-home.png'});
 assert.deepEqual(await p.evaluate(()=>[newer('1.0.10','1.0.9'),newer('1.0.0','1.0.0'),newer('0.9.9','1.0.0')]),[true,false,false]);
@@ -549,6 +549,23 @@ await p.evaluate(()=>{D.dl={};ASR={installed:['ja-JP'],pending:[],supported:[],o
 assert.equal(await p.locator('#ready .chk.ok').count(),6);await p.locator('#ready').getByText('換語言').click();await p.fill('#find','泰文');await p.locator('#pickList button').first().click();
 assert.match(await txt(p,'#ready'),/沒網路也能用泰文/);assert.match(await txt(p,'#ready'),/常用句還有 \d+ 句沒翻好/);await p.screenshot({path:'build/87-ready-th.png'});
 await p.locator('#ready > .act').click();await wait(900);assert.match(await txt(p,'#ready'),/常用句都翻好了/);assert.deepEqual(p.errors,[]);
+// 手機的語音辨識不能用：語音翻譯和對話自動改用離線語音模型
+const NOPACK="window.ASR={error:14}";
+p=await open('light',800,'index.html',NOPACK);await p.evaluate(()=>{HAVE=['asr/model.int8.onnx','asr/tokens.txt'];ev('models',HAVE);ev('asr',ASR)});await pick(p,'from','ja');await pick(p,'to','zh-TW');
+await p.click('#voice');await wait(60);assert.equal((await log(p,'listen')).at(-1)[1],'ja-JP');await p.evaluate(()=>ev('err',12));await wait(60);
+assert.deepEqual((await log(p,'hearMic')).at(-1),['hearMic','ja']);assert.equal(await p.getAttribute('#q','placeholder'),'正在載入語音模型…');await p.evaluate(()=>{ev('cueState','load');ev('cueState','on')});assert.equal(await p.getAttribute('#q','placeholder'),'請說 日文…');
+await p.evaluate(()=>{ev('level',.5);ev('cue',{s:'駅は',last:false})});assert.equal(await p.inputValue('#q'),'駅は');await p.evaluate(()=>ev('cue',{s:'本日のおすすめ',last:true}));await wait(300);
+assert.equal(await txt(p,'#t'),'今日推薦');assert.equal(await p.evaluate(()=>V.on||E.on),false);assert.equal((await log(p,'hearStop')).length,1);assert.deepEqual((await log(p,'speak')).at(-1).slice(1,3),['今日推薦','zh-TW']);
+let ln=(await log(p,'listen')).length;await p.click('#voice');await wait(60);assert.equal((await log(p,'listen')).length,ln,'剛失敗過就直接用模型');assert.equal((await log(p,'hearMic')).length,2);await p.click('#voice');assert.equal(await p.evaluate(()=>E.on),false,'按停止要真的停');
+await p.click('#voice');await wait(60);await p.evaluate(()=>ev('cueErr','壞了'));assert.match(await txt(p,'#toast'),/離線語音停止了/);assert.equal(await p.evaluate(()=>V.on||E.on),false);
+await p.click('#voice');await wait(60);assert.equal((await log(p,'listen')).length,ln+1,'模型壞了要回到手機的辨識');await p.evaluate(()=>{ev('partial','本日の');ev('err',2)});await wait(300);assert.equal(await p.evaluate(()=>E.on),false,'聽到一半斷線照原本的收尾');await p.evaluate(()=>stopAll());
+await p.click('#openTalk');await p.evaluate(()=>{E.until=0;S.talk.from='zh-TW';S.talk.to='ja'});await p.locator('#sideB .mic').click();await wait(60);await p.evaluate(()=>ev('err',13));await wait(60);assert.deepEqual((await log(p,'hearMic')).at(-1),['hearMic','ja']);
+await p.evaluate(()=>{ev('cueState','on');ev('cue',{s:'これは1,200円です',last:true,lang:'ja'})});await wait(400);assert.equal(await txt(p,'#sideB .t'),'これは1,200円です');assert.match(await txt(p,'#sideA .money'),/NT\$245/);assert.equal(await p.evaluate(()=>K.on===null&&!E.on),true);
+// 不支援的語言照舊；沒下載模型時帶去下載；設定裡寫清楚
+await p.evaluate(()=>{back();E.until=0});await pick(p,'from','th');await p.click('#voice');await wait(60);await p.evaluate(()=>ev('err',2));await wait(60);assert.equal(await p.evaluate(()=>E.on),false);await p.evaluate(()=>stopAll());
+await p.evaluate(()=>openSet('packs'));await wait(150);assert.match(await txt(p,'#packs'),/自動改用離線語音模型/);assert.match(await txt(p,'#packs'),/日文用離線模型/);await p.screenshot({path:'build/90-nopack.png'});
+await p.evaluate(()=>{HAVE=[];ev('models',[]);back();back()});await pick(p,'from','ja');await p.click('#voice');await wait(60);await p.evaluate(()=>ev('err',12));await wait(100);assert.match(await txt(p,'#toast'),/下載離線語音模型就可以/);assert.equal(await p.isVisible('#earsRow'),true);
+await p.evaluate(()=>openSet('packs'));await wait(150);assert.match(await txt(p,'#packs'),/下載離線語音模型/);await p.screenshot({path:'build/91-nopack2.png'});await p.evaluate(()=>openSet('offline'));await wait(150);assert.match(await txt(p,'#ready'),/下載上面的模型就能用/);assert.deepEqual(p.errors,[]);
 }
 
 await b.close();console.log('全部通過');
