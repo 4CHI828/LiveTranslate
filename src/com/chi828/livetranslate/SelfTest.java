@@ -63,7 +63,7 @@ class SelfTest {
             for (int i = 0; i < n; i++) peak = Math.max(peak, Math.abs(s[i]));
             if (n == 0) throw new IllegalStateException("打不開，可能被其他 App 佔用");
             if (peak == 0) throw new IllegalStateException("打得開，但完全沒有聲音");
-            return "收得到聲音";
+            return "收得到聲音，最大音量 " + Math.max(1, peak * 100 / 32768) + "%";
         } finally {
             r.release();
         }

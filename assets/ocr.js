@@ -228,3 +228,22 @@ function markBlock(g,b,color){
   [[-w,-h],[w,-h],[w,h],[-w,h]].forEach(([p,q],n)=>g[n?'lineTo':'moveTo'](b.cx+p*b.ux-q*b.uy,b.cy+p*b.uy+q*b.ux));
   g.closePath();g.lineJoin='round';g.lineWidth=Math.max(4,b.h*.14);g.strokeStyle=color;g.stroke();
 }
+
+/** 菜單：把餐點和價錢配在一起，回傳 [{b,s,v,cur}]，照菜單的順序；沒有價錢的 v 是 undefined。價錢在同一列的右邊，或在名稱下面。 */
+function dishes(bs){
+  const all=bs.map(b=>b.text).join('\n'),place=/[\u3040-\u30ff円]/.test(all)?'ja':/[\u4e00-\u9fff]/.test(all)?'zh-CN':'';
+  const cost=s=>{const i=s.indexOf('税込');return (i<0?null:amounts(s.slice(i+2),place)[0])||amounts(s,place)[0]}; // 兩個價錢時用含稅的
+  const names=[],costs=[];
+  for(const b of bs){
+    const p=cost(b.text),s=b.text.replace(MONEY,' ').replace(/税込み?|税抜き?|税別|[()（）[\]【】]/g,' ').replace(/\s+/g,' ').replace(/^[\s.・…:：\-—]+|[\s.・…:：\-—~～]+$/g,'');
+    const n=!p&&/^(\d{1,3}(?:[,，]\d{3})+|\d{1,4}\.\d{1,2}|\d{2,6})$/.exec(s); // 只寫數字的價錢
+    if(/\p{L}{2}|\p{Script=Han}/u.test(s))names.push({b,s,v:p?.v,cur:p?.cur});
+    else if(p||n)costs.push({b,v:p?p.v:+n[1].replace(/[,，]/g,''),cur:p?.cur});
+  }
+  const common=[...names,...costs].find(x=>x.cur)?.cur||(place==='ja'?'JPY':/[\uac00-\ud7af]/.test(all)?'KRW':'');
+  const pair=(c,score)=>{let best=null,min=Infinity;for(const n of names)if(n.v===undefined){const x=score(n.b,c.b);if(x<min){min=x;best=n}}if(best){best.v=c.v;best.cur=c.cur||common;c.used=true}};
+  const place2=(n,c)=>{const x=c.cx-n.cx,y=c.cy-n.cy;return [x*n.ux+y*n.uy,y*n.ux-x*n.uy]}; // 沿著字的方向、垂直的方向
+  for(const c of costs)pair(c,(n,p)=>{const [a,d]=place2(n,p);return !n.tall&&a>0&&Math.abs(d)<.7*Math.max(n.lineH,p.lineH)?Math.max(0,a-(n.w+p.w)/2):Infinity});
+  for(const c of costs)if(!c.used)pair(c,(n,p)=>{const [a,d]=place2(n,p);return !n.tall&&d>0&&d<(n.h+p.h)/2+1.6*n.lineH&&Math.abs(a)<(n.w+p.w)/2?d:Infinity});
+  return names;
+}

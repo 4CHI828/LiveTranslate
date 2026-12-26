@@ -61,7 +61,7 @@ async function shot(){
     if(n!==P.seq)return;
     if(!bs.length)return say('這個畫面沒有認到文字，或這個 App 不讓人擷取');
     say('正在翻譯…');await fillBlocks(bs,S.screen.from,S.screen.to);if(n!==P.seq)return;
-    P.blocks=bs;draw();say('');
+    P.blocks=bs;draw();say('');N.log('螢幕翻好 '+bs.filter(b=>b.t).length+'/'+bs.length+' 行');
   }catch(e){N.log('螢幕翻譯失敗：'+e.message);if(n===P.seq)say('翻譯失敗，請檢查網路後再試一次')}
 }
 $('flip').onclick=()=>{P.original=!P.original;draw()};
@@ -114,7 +114,7 @@ function ev(type,d){
   if(type==='size'){z=Math.max(.7,Math.min(2.4,z*(d>0?1.15:1/1.15)));save('capSize',z);return document.documentElement.style.setProperty('--z',z)}
   if(MODE==='caption'){
     if(type==='cue')hear(d.s,d.last);
-    if(type==='cueState')note({load:'正在載入語音模型…',on:'開始播放影片，字幕會出現在這裡',silent:'一直沒有聲音。這個 App 可能不讓人擷取聲音，請改用麥克風'}[d]);
+    if(type==='cueState')note({load:'正在準備…',on:'開始播放影片，字幕會出現在這裡',silent:'一直沒有聲音。這個 App 可能不讓人擷取聲音，請改用麥克風'}[d]);
     if(type==='cueErr')note('字幕停止了：'+d);
   }
   if(MODE==='mic'){

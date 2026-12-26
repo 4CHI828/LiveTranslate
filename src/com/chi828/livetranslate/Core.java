@@ -285,6 +285,8 @@ class Core extends ContextWrapper implements RecognitionListener {
         // 每句重新開始聽時系統會「叮」一聲，連續聽會很吵；手機正在播放聲音時就不關
         if (!muted && !keepSound && !audio.isMusicActive()) mute(true);
         listening = true;
+        loudest = -99;
+        partials = 0;
         log("聽 " + locale + " 用 " + (srService == null ? "系統預設" : srService.getPackageName()) + (pack ? "（離線套件）" : ""));
         sr.startListening(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -297,7 +299,7 @@ class Core extends ContextWrapper implements RecognitionListener {
     }
 
     void unlisten() {
-        if (listening) log("停止聽，還沒有結果");
+        if (listening) log("停止聽，還沒有結果，最大音量 " + Math.round(loudest) + " dB，" + (partials > 0 ? "有" : "沒有") + "聽到字");
         listening = false;
         if (sr != null) sr.cancel();
         mute(false);
@@ -318,7 +320,15 @@ class Core extends ContextWrapper implements RecognitionListener {
         return l == null || l.isEmpty() || l.get(0) == null ? "" : l.get(0);
     }
 
-    @Override public void onPartialResults(Bundle b) { if (listening) emit("partial", first(b)); }
+    private float loudest; // 這兩個只給運作紀錄看
+    private int partials;
+
+    @Override
+    public void onPartialResults(Bundle b) {
+        if (!listening) return;
+        if (!first(b).isEmpty()) partials++;
+        emit("partial", first(b));
+    }
 
     @Override
     public void onResults(Bundle b) {
@@ -345,6 +355,7 @@ class Core extends ContextWrapper implements RecognitionListener {
 
     @Override
     public void onRmsChanged(float db) {
+        loudest = Math.max(loudest, db);
         long now = System.currentTimeMillis();
         if (!listening || now - lastLevel < 100) return;
         lastLevel = now;
@@ -661,6 +672,12 @@ class Core extends ContextWrapper implements RecognitionListener {
         @JavascriptInterface
         public void openApp(final String pkg) {
             ui(new Runnable() { @Override public void run() { openAppSettings(pkg); } });
+        }
+
+        /** 用瀏覽器打開網頁。 */
+        @JavascriptInterface
+        public void web(final String url) {
+            ui(new Runnable() { @Override public void run() { open(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } });
         }
 
         @JavascriptInterface

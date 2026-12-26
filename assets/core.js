@@ -1,7 +1,7 @@
 'use strict';
 /* App 畫面（index.html）和懸浮視窗（overlay.html）共用：語言、儲存、翻譯、麥克風、匯率。
    N 是 Android 提供的功能（Core.java）。每個畫面要自己定義 toast()。 */
-const VERSION='1.0.4';
+const VERSION='1.0.5';
 addEventListener('error',e=>N.log('畫面錯誤：'+e.message+' '+(e.filename||'').split('/').pop()+':'+e.lineno));
 addEventListener('unhandledrejection',e=>N.log('畫面錯誤：'+(e.reason?.message||e.reason)));
 const $=id=>document.getElementById(id);
@@ -286,17 +286,20 @@ async function loadRate(){
 const UNIT={'日圓':'JPY','日元':'JPY','日幣':'JPY','韓元':'KRW','韓幣':'KRW','韓圜':'KRW','美元':'USD','美金':'USD','人民幣':'CNY','歐元':'EUR','英鎊':'GBP','港幣':'HKD','泰銖':'THB','越南盾':'VND',yen:'JPY',won:'KRW',dollars:'USD',dollar:'USD',euros:'EUR',euro:'EUR',pounds:'GBP',baht:'THB',jpy:'JPY',krw:'KRW',usd:'USD',eur:'EUR',thb:'THB',gbp:'GBP',hkd:'HKD',cny:'CNY','円':'JPY','圓':'JPY','元':'CNY','원':'KRW','บาท':'THB','฿':'THB','₫':'VND','đ':'VND','€':'EUR','£':'GBP','₩':'KRW','US$':'USD','HK$':'HKD','$':'USD','ドル':'USD'};
 const UNITS=Object.keys(UNIT).filter(u=>!/\$/.test(u)).sort((a,b)=>b.length-a.length).map(u=>/^[a-z]+$/.test(u)?u+'\\b':u).join('|');
 const CNAME={JPY:'日圓',CNY:'人民幣',KRW:'韓元',THB:'泰銖',VND:'越南盾',EUR:'歐元',GBP:'英鎊',USD:'美元',HKD:'港幣'};
-/** 找出文字裡的外幣金額，回傳 [{cur,twd}]。place 是照片的語言：'ja' 或 'zh-CN'，用來分辨 ¥ 和「元」。 */
 const TEN={'千':1e3,'万':1e4,'萬':1e4,'만':1e4,'億':1e8,'亿':1e8,'억':1e8};
-function prices(text,place){
-  if(!rate)return [];
-  const out=[],num='(\\d{1,3}(?:[,，]\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?)',add=(n,u,x)=>{
+const NUM='(\\d{1,3}(?:[,，]\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?)',MONEY=new RegExp('(NT\\$|US\\$|HK\\$|[¥￥€£₩฿₫$])\\s*'+NUM+'(?:\\s*([千万萬億亿만억]))?|'+NUM+'\\s*([千万萬億亿만억])?\\s*('+UNITS+')','gi');
+/** 找出文字裡的外幣金額，回傳 [{cur,v}]。place 是照片的語言：'ja' 或 'zh-CN'，用來分辨 ¥ 和「元」。 */
+function amounts(text,place){
+  const out=[],add=(n,u,x)=>{
     const cur=u==='¥'||u==='￥'?(place==='zh-CN'?'CNY':'JPY'):(u==='元'&&place!=='zh-CN')||(u==='圓'&&place==='zh-TW')?null:UNIT[u.toLowerCase()]||UNIT[u],v=+n.replace(/[,，]/g,'')*(TEN[x]||1);
-    if(cur&&rate.r[cur]&&v)out.push({cur,twd:Math.round(v/rate.r[cur])});
+    if(cur&&v)out.push({cur,v});
   };
-  for(const m of text.matchAll(new RegExp('(NT\\$|US\\$|HK\\$|[¥￥€£₩฿₫$])\\s*'+num+'(?:\\s*([千万萬億亿만억]))?|'+num+'\\s*([千万萬億亿만억])?\\s*('+UNITS+')','gi')))m[1]?m[1].toUpperCase()!=='NT$'&&add(m[2],m[1],m[3]):add(m[4],m[6],m[5]);
+  for(const m of text.matchAll(MONEY))m[1]?m[1].toUpperCase()!=='NT$'&&add(m[2],m[1],m[3]):add(m[4],m[6],m[5]);
   return out;
 }
+const twd=(v,cur)=>rate?.r[cur]?Math.round(v/rate.r[cur]):0;
+/** 同上，換算成台幣 [{cur,twd}]；沒有匯率就是空的 */
+const prices=(text,place)=>amounts(text,place).filter(x=>rate?.r[x.cur]).map(({cur,v})=>({cur,twd:twd(v,cur)}));
 /** 一句話裡有外幣金額時回傳「NT$…」，沒有就是空的 */
 async function moneyNote(text,place){
   if(!/\d/.test(text)||!new RegExp('[¥￥€£₩฿₫$]|'+UNITS,'i').test(text))return '';
