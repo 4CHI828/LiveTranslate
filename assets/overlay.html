@@ -17,6 +17,8 @@ canvas{width:100%;height:100%;display:block;object-fit:contain}
 #msg{position:absolute;left:16px;right:16px;top:45%;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:#14181df0;border-radius:18px;padding:16px 22px;box-shadow:0 0 0 2px #ffffff40;font-size:18px;text-align:center}
 #bar{position:absolute;left:12px;right:12px;bottom:28px;display:flex;gap:8px;justify-content:center}
 button{font:inherit;font-weight:700;border:0;min-height:54px;padding:0 26px;border-radius:17px;background:var(--go);color:#14181d}
+#info{position:absolute;left:12px;right:12px;bottom:96px;margin:auto;max-width:640px;max-height:45%;overflow:auto;background:#14181df5;border-radius:20px;padding:14px 18px;box-shadow:0 0 0 2px #ffffff40}
+#info p{margin:0;overflow-wrap:anywhere}#info .s{color:#c3ccd6}#info .t{font-size:21px;line-height:1.35;font-weight:700}#info div{display:flex;gap:8px;margin-top:12px}#info button{flex:1;min-height:48px;padding:0 6px;background:#ffffff26;color:#fff}
 #close{background:#14181d;color:#fff;box-shadow:0 0 0 2px #ffffff59}
 #cap{height:100%;background:#101418f0;padding:8px 14px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
 #cap p{margin:0;overflow-wrap:anywhere}
@@ -26,7 +28,7 @@ button{font:inherit;font-weight:700;border:0;min-height:54px;padding:0 26px;bord
 </style>
 </head>
 <body>
-<div id="screen" hidden><canvas id="pic"></canvas><p id="msg" role="status"></p><div id="bar"><button id="flip" hidden>看原圖</button><button id="close">關閉</button></div></div>
+<div id="screen" hidden><canvas id="pic"></canvas><p id="msg" role="status"></p><div id="info" hidden><p class="s" dir="auto"></p><p class="t" dir="auto"></p><div><button id="iSay">朗讀</button><button id="iOrig">唸原文</button><button id="iCopy">複製</button></div></div><div id="bar"><button id="flip" hidden>看原圖</button><button id="close">關閉</button></div></div>
 <div id="cap" role="log" hidden></div>
 <script src="core.js"></script>
 <script src="fx/fxtranslate.js"></script>
@@ -45,6 +47,7 @@ const toast=m=>MODE==='screen'?say(m):note(m);
 /* ---- 螢幕翻譯 ---- */
 const P={img:null,blocks:[],seq:0,original:false};
 function draw(){
+  $('info').hidden=true;
   const c=$('pic'),x=c.getContext('2d',{willReadFrequently:true}),has=P.blocks.some(b=>b.t);c.width=P.img.width;c.height=P.img.height;
   if(has&&!P.original)paintAll(x,P.img,P.blocks);else x.drawImage(P.img,0,0);
   $('flip').hidden=!has;$('flip').textContent=P.original?'看譯文':'看原圖';
@@ -63,6 +66,16 @@ async function shot(){
 }
 $('flip').onclick=()=>{P.original=!P.original;draw()};
 $('close').onclick=()=>{P.seq++;Ov.close()};
+/* 點一句看原文；點空白處收起來 */
+let now=null;
+$('pic').onclick=e=>{
+  const c=$('pic'),k=Math.min(c.clientWidth/c.width,c.clientHeight/c.height),i=blockAt(P.blocks,(e.offsetX-(c.clientWidth-c.width*k)/2)/k,(e.offsetY-(c.clientHeight-c.height*k)/2)/k);
+  if(!P.blocks.length)return;draw();now=P.blocks[i]||null;if(!now)return;
+  markBlock(c.getContext('2d'),now,LOOK()[4]);$('info').children[0].textContent=now.text;$('info').children[1].textContent=now.t+(now.note?'（約 '+now.note+'）':'');$('info').hidden=false;
+};
+$('iSay').onclick=()=>N.speak(now.t,lang(S.screen.to)[2],S.rate);
+$('iOrig').onclick=()=>N.speak(now.text,lang(S.screen.from!=='auto'?S.screen.from:Offline.guess(now.text))[2],S.rate);
+$('iCopy').onclick=()=>{N.copy(now.text+'\n'+now.t);$('iCopy').textContent='已複製';setTimeout(()=>$('iCopy').textContent='複製',1500)};
 
 /* ---- 字幕 ---- */
 const rec={k:'cap',from:S.live.from,to:S.live.to,at:Date.now(),items:[]},{from,to}=S.live;

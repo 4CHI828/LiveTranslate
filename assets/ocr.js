@@ -192,9 +192,10 @@ async function readBlocks(img,msg,alive,from='auto',side){
   return groupLines(lines);
 }
 /** 翻譯每一段，填進 b.t；有外幣金額就算好台幣放在 b.note。回傳用到的幣別。 */
-async function fillBlocks(bs,from,to){
+/** done 是以前翻好的「原文 → 譯文」；整張都在裡面就不用再翻，沒網路也能打開舊照片 */
+async function fillBlocks(bs,from,to,done){
   await Promise.race([loadRate(),new Promise(r=>setTimeout(r,2500))]);
-  const o=await translate(bs.map(b=>b.text).join('\n'),from,to);
+  const o=done&&bs.every(b=>done.get(b.text))?{t:bs.map(b=>done.get(b.text)).join('\n'),src:from}:await translate(bs.map(b=>b.text).join('\n'),from,to);
   let t=o.t.split('\n');
   if(t.length!==bs.length)t=(await Promise.all(bs.map(b=>translate(b.text,from,to)))).map(o=>o.t); // 行數對不上就逐句翻
   const place=bs.some(b=>/[\u3040-\u30ff円]/.test(b.text))?'ja':o.src;let cur=null;
@@ -218,4 +219,12 @@ function paintAll(ctx,img,bs){
     if(x+w>ctx.canvas.width){x=Math.max(0,Math.min(ctx.canvas.width-w,b.cx+b.w/2-w));y=b.cy+b.h/2+2} // 右邊放不下就放下面
     ctx.fillStyle=go;ctx.beginPath();ctx.roundRect(x,y,w,h,s*.3);ctx.fill();ctx.fillStyle='#14181d';ctx.textBaseline='middle';ctx.fillText(b.note,x+s*.4,y+h/2+s*.06);ctx.restore();
   }
+}
+
+/** 圖上的座標落在哪一句的框裡，沒有就是 -1；文字可能是斜的 */
+const blockAt=(bs,px,py)=>bs.findIndex(b=>{const dx=px-b.cx,dy=py-b.cy,pad=Math.min(b.w,b.h)*.35;return Math.abs(dx*b.ux+dy*b.uy)<=b.w/2+pad&&Math.abs(dy*b.ux-dx*b.uy)<=b.h/2+pad});
+function markBlock(g,b,color){
+  const w=b.w/2+b.h*.15,h=b.h*.65;g.beginPath();
+  [[-w,-h],[w,-h],[w,h],[-w,h]].forEach(([p,q],n)=>g[n?'lineTo':'moveTo'](b.cx+p*b.ux-q*b.uy,b.cy+p*b.uy+q*b.ux));
+  g.closePath();g.lineJoin='round';g.lineWidth=Math.max(4,b.h*.14);g.strokeStyle=color;g.stroke();
 }

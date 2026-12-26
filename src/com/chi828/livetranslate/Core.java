@@ -37,6 +37,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -46,12 +47,18 @@ import java.lang.reflect.Proxy;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 /**
  * App 畫面和懸浮視窗共用的系統功能：麥克風、朗讀、網路、檔案、剪貼簿。
@@ -131,12 +138,33 @@ class Core extends ContextWrapper implements RecognitionListener {
         web = null;
     }
 
+    /** 紀錄裡保留的照片；放在不會被系統備份到雲端的資料夾。 */
+    private File photos() {
+        return new File(getNoBackupFilesDir(), "photos");
+    }
+
+    /** 把剛拍的照片留下來；不在 alive（逗號分隔的編號）裡的舊照片一起刪掉。id 空白代表只清理。 */
+    synchronized void keepPhoto(String id, String alive) {
+        File dir = photos();
+        dir.mkdirs();
+        Set<String> keep = new HashSet<>(Arrays.asList(alive.split(",")));
+        if (id.matches("\\d+")) try {
+            copy(new FileInputStream(new File(getCacheDir(), "photo.jpg")), new FileOutputStream(new File(dir, id + ".jpg")));
+            keep.add(id);
+        } catch (IOException e) {
+            log("照片沒有留下來：" + e.getMessage());
+        }
+        File[] old = dir.listFiles();
+        if (old != null) for (File f : old) if (!keep.contains(f.getName().replace(".jpg", ""))) f.delete();
+    }
+
     /** 模型和照片太大，不能直接塞進網頁，改由這裡以固定網址提供。 */
     WebResourceResponse localFile(String path) {
         String type = path.endsWith("js") ? "text/javascript" : path.endsWith(".wasm") ? "application/wasm" : path.endsWith(".jpg") ? "image/jpeg"
                 : path.endsWith(".txt") ? "text/plain" : "application/octet-stream";
         try {
             InputStream in = path.equals("/photo.jpg") ? new FileInputStream(new File(getCacheDir(), "photo.jpg"))
+                    : path.matches("/photos/\\d+\\.jpg") ? new FileInputStream(new File(photos(), path.substring(8)))
                     : path.startsWith("/model/") && !path.contains("..") ? new FileInputStream(new File(Models.dir(this), path.substring(7)))
                     : getAssets().open(path.substring(1));
             return new WebResourceResponse(type, path.endsWith(".txt") || path.endsWith("js") ? "UTF-8" : null, 200, "OK",
@@ -154,6 +182,25 @@ class Core extends ContextWrapper implements RecognitionListener {
         }
     }
 
+    private final BlockingQueue<String> spokenFile = new ArrayBlockingQueue<>(1);
+
+    private boolean fileDone(String id, String bad) {
+        if (!"test".equals(id)) return false;
+        spokenFile.offer(bad == null ? "" : bad);
+        return true;
+    }
+
+    /** 把一句話唸成檔案，等它做完。成功回傳 null，失敗回傳原因。不能在主執行緒呼叫。 */
+    String speakToFile(String text, String locale, File f) throws InterruptedException {
+        if (!ttsReady) return "朗讀引擎沒有啟動";
+        if (tts.setLanguage(Locale.forLanguageTag(locale)) < TextToSpeech.LANG_AVAILABLE) return "沒有中文語音，到「語音套件」下載";
+        tts.setSpeechRate(1);
+        spokenFile.clear();
+        if (tts.synthesizeToFile(text, null, f, "test") != TextToSpeech.SUCCESS) return "唸不出來";
+        String bad = spokenFile.poll(20, TimeUnit.SECONDS);
+        return bad == null ? "等太久沒有回應" : bad.isEmpty() ? null : bad;
+    }
+
     void startTts() {
         ttsEngine = installed(GOOGLE_TTS) ? GOOGLE_TTS : null;
         ttsReady = false;
@@ -168,8 +215,8 @@ class Core extends ContextWrapper implements RecognitionListener {
         }, ttsEngine);
         tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
             @Override public void onStart(String id) { }
-            @Override public void onDone(String id) { emit("spoken", null); }
-            @Override public void onError(String id) { emit("spoken", null); }
+            @Override public void onDone(String id) { if (!fileDone(id, null)) emit("spoken", null); }
+            @Override public void onError(String id) { if (!fileDone(id, "唸不出來")) emit("spoken", null); }
         });
     }
 
@@ -720,6 +767,31 @@ class Core extends ContextWrapper implements RecognitionListener {
             ui(new Runnable() { @Override public void run() { stopCue(); } });
         }
 
+        /** 一鍵測試的其中一項，結果用 ev('test', …) 回報。 */
+        @JavascriptInterface
+        public void selfTest(final String kind) {
+            net.execute(new Runnable() {
+                @Override
+                public void run() {
+                    String state = "ok", note;
+                    try {
+                        note = SelfTest.run(Core.this, kind);
+                    } catch (SelfTest.Skip e) {
+                        state = "wait";
+                        note = e.getMessage();
+                    } catch (Throwable e) { // 包含載入不了 .so 的 Error
+                        state = "bad";
+                        note = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                    }
+                    try {
+                        emit("test", new JSONObject().put("kind", kind).put("state", state).put("note", note));
+                    } catch (JSONException e) {
+                        throw new IllegalStateException(e);
+                    }
+                }
+            });
+        }
+
         @JavascriptInterface
         public void log(String s) {
             Core.this.log(s.substring(0, Math.min(500, s.length())));
@@ -822,6 +894,12 @@ class Core extends ContextWrapper implements RecognitionListener {
             byte[] buf = new byte[65536];
             for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
         }
+    }
+
+    static byte[] bytes(InputStream in) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        copy(in, out);
+        return out.toByteArray();
     }
 
     static String read(InputStream in) throws java.io.IOException {

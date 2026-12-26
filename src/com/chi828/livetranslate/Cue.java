@@ -39,6 +39,21 @@ class Cue extends Thread {
         this.language = language;
     }
 
+    static OfflineRecognizer model(Core core, String language) {
+        File dir = Models.asr(core);
+        OfflineSenseVoiceModelConfig sv = new OfflineSenseVoiceModelConfig();
+        sv.setModel(new File(dir, "model.int8.onnx").getPath());
+        sv.setLanguage(language);
+        sv.setUseInverseTextNormalization(true);
+        OfflineModelConfig mc = new OfflineModelConfig();
+        mc.setSenseVoice(sv);
+        mc.setTokens(new File(dir, "tokens.txt").getPath());
+        mc.setNumThreads(Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors())));
+        OfflineRecognizerConfig rc = new OfflineRecognizerConfig();
+        rc.setModelConfig(mc);
+        return new OfflineRecognizer(null, rc);
+    }
+
     void quit() {
         quit = true;
         interrupt();
@@ -50,8 +65,7 @@ class Cue extends Thread {
         Vad vad = null;
         OfflineRecognizer asr = null;
         try {
-            File dir = Models.asr(core);
-            if (dir == null) throw new IllegalStateException("還沒下載語音模型");
+            if (Models.asr(core) == null) throw new IllegalStateException("還沒下載語音模型");
             core.emit("cueState", "load");
             SileroVadModelConfig sc = new SileroVadModelConfig();
             sc.setModel("vad/silero_vad.onnx");
@@ -62,17 +76,7 @@ class Cue extends Thread {
             vc.setSampleRate(RATE);
             vad = new Vad(core.getAssets(), vc);
 
-            OfflineSenseVoiceModelConfig sv = new OfflineSenseVoiceModelConfig();
-            sv.setModel(new File(dir, "model.int8.onnx").getPath());
-            sv.setLanguage(language);
-            sv.setUseInverseTextNormalization(true);
-            OfflineModelConfig mc = new OfflineModelConfig();
-            mc.setSenseVoice(sv);
-            mc.setTokens(new File(dir, "tokens.txt").getPath());
-            mc.setNumThreads(Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors())));
-            OfflineRecognizerConfig rc = new OfflineRecognizerConfig();
-            rc.setModelConfig(mc);
-            asr = new OfflineRecognizer(null, rc);
+            asr = model(core, language);
 
             AudioFormat format = new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(RATE).setChannelMask(AudioFormat.CHANNEL_IN_MONO).build();
             AudioRecord.Builder b = new AudioRecord.Builder().setAudioFormat(format).setBufferSizeInBytes(RATE * 2 * 10); // 10 秒，辨識時不會漏掉聲音

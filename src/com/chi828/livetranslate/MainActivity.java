@@ -226,6 +226,28 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** 在地圖上找店名或地址。 */
+        @JavascriptInterface
+        public void map(final String text) {
+            ui(new Runnable() {
+                @Override
+                public void run() {
+                    String q = Uri.encode(text);
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + q)));
+                    } catch (ActivityNotFoundException e) { // 沒有地圖 App 就用網頁
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/?api=1&query=" + q)));
+                    }
+                }
+            });
+        }
+
+        /** 把照片留在紀錄裡，並刪掉已經沒有紀錄的照片。 */
+        @JavascriptInterface
+        public void keepPhoto(final String id, final String alive) {
+            core.net.execute(new Runnable() { @Override public void run() { core.keepPhoto(id, alive); } });
+        }
+
         /** 分享翻好的照片。 */
         @JavascriptInterface
         public void shareImage(final String base64) {
