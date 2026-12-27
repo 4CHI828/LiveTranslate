@@ -617,7 +617,7 @@ class Core extends ContextWrapper implements RecognitionListener {
             net.execute(new Runnable() {
                 @Override
                 public void run() {
-                    request(id, url, body, null, null);
+                    request(id, url, body);
                 }
             });
         }
@@ -843,15 +843,18 @@ class Core extends ContextWrapper implements RecognitionListener {
         /** 用使用者自己的金鑰呼叫官方翻譯服務。金鑰只在這裡加上去，網頁碰不到。 */
         @JavascriptInterface
         public void api(final int id, final String service, final String body) {
-            net.execute(new Runnable() {
+            new Thread(new Runnable() { // 不用 net：AI 可能要等幾十秒，不能擋到其他連線
                 @Override
                 public void run() {
-                    String key = Keys.get(Core.this, service);
+                    String name = service.split("/")[0], key = Keys.get(Core.this, name); // Gemini 的模型寫在網址裡：gemini/模型
                     if (key == null) js("rx(" + id + ",401,'')");
                     else if (service.equals("deepl")) request(id, "https://" + (key.endsWith(":fx") ? "api-free" : "api") + ".deepl.com/v2/translate", body, "Authorization", "DeepL-Auth-Key " + key);
+                    else if (name.equals("openai")) request(id, "https://api.openai.com/v1/chat/completions", body, "Authorization", "Bearer " + key);
+                    else if (name.equals("claude")) request(id, "https://api.anthropic.com/v1/messages", body, "x-api-key", key, "anthropic-version", "2026-10-21");
+                    else if (service.matches("gemini/[a-z0-9.-]+")) request(id, "https://generativelanguage.googleapis.com/v1beta/models/" + service.substring(7) + ":generateContent", body, "x-goog-api-key", key);
                     else request(id, "https://translation.googleapis.com/language/translate/v2", body, "X-goog-api-key", key);
                 }
-            });
+            }).start();
         }
 
         /** 下載離線模型。files 是 [[路徑, 網址, 大小, SHA-256], …]，進度用 ev('model', …) 回報。 */
@@ -877,7 +880,8 @@ class Core extends ContextWrapper implements RecognitionListener {
     }
 
     /** 送出請求，結果用 rx(id, 狀態, 內容) 交給網頁；狀態 0 是斷網或逾時。body 是 { 開頭就當 JSON 送。 */
-    private void request(int id, String url, String body, String header, String value) {
+    /** headers 是一對一對的名稱和內容。有帶金鑰的連線可以等久一點，出錯時把服務說的原因也傳回去（不寫進紀錄，裡面可能有金鑰的一部分）。 */
+    private void request(int id, String url, String body, String... headers) {
         int status = 0;
         String text = "", why = "";
         long t = System.currentTimeMillis();
@@ -885,9 +889,9 @@ class Core extends ContextWrapper implements RecognitionListener {
         try {
             c = (HttpURLConnection) new URL(url).openConnection();
             c.setConnectTimeout(6000);
-            c.setReadTimeout(10000);
+            c.setReadTimeout(headers.length > 0 ? 50000 : 10000);
             c.setRequestProperty("User-Agent", "Mozilla/5.0");
-            if (header != null) c.setRequestProperty(header, value);
+            for (int i = 0; i < headers.length; i += 2) c.setRequestProperty(headers[i], headers[i + 1]);
             if (!body.isEmpty()) {
                 c.setDoOutput(true);
                 c.setRequestProperty("Content-Type", body.startsWith("{") ? "application/json" : "application/x-www-form-urlencoded;charset=UTF-8");
@@ -895,6 +899,7 @@ class Core extends ContextWrapper implements RecognitionListener {
             }
             status = c.getResponseCode();
             if (status == 200) text = read(c.getInputStream());
+            else if (headers.length > 0 && c.getErrorStream() != null) text = read(c.getErrorStream());
         } catch (Exception e) {
             status = 0;
             why = "，" + e.getClass().getSimpleName();

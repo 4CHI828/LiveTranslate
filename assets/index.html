@@ -212,6 +212,9 @@ body.live #langs #swap{background:#fff;color:var(--sign)}
 #looks i::before{content:"";margin:4px;border:1.5px solid #fff;border-radius:8px}#looks i::after{content:"";background:var(--a)}
 #looks [aria-checked=true]{font-weight:700}
 #looks [aria-checked=true] i{outline:3px solid var(--ink);outline-offset:2px}
+#engines{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.tiny #engines{grid-template-columns:repeat(2,minmax(0,1fr))}
+#aiHow{background:var(--paper);border-radius:18px;padding:0 16px;margin:0 0 10px}#aiHow[open]{padding-bottom:14px}#aiHow summary{min-height:52px;line-height:52px;font-weight:700;cursor:pointer}#aiHow ol{margin:0 0 12px;padding-left:22px;line-height:1.55}#aiHow li{margin:0 0 6px;padding-left:2px}#aiHow .row{gap:8px}#aiHow .row button{flex:1;min-height:50px;border-radius:15px}#aiHow .plain{background:var(--ground)}#aiNote{margin:8px 0 0}
 .seg,#modes{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border-radius:17px;background:var(--paper);padding:5px;margin:0 0 10px}#modes{margin-top:10px}
 :is(.seg,#modes) button{padding:0 4px;font-size:15px;min-height:46px}:is(.seg,#modes) [aria-checked=true]{background:var(--sign);color:#fff;font-weight:700}
 .keyrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:8px 0}.keyrow .act{border-radius:15px;padding:0 18px}
@@ -341,7 +344,9 @@ body{zoom:var(--u,1)}#zoom{zoom:calc(1/var(--u,1))}#zoomInfo,#zoomClose{zoom:var
   <section data-b="look" hidden><h2>配色</h2><div id="looks" role="radiogroup" aria-label="顏色"></div><div id="modes" role="radiogroup" aria-label="深淺"></div></section>
   <section data-b="rate" hidden><h2>朗讀</h2><button id="autoSay" class="sw" role="switch">語音翻譯和對話，翻完自動唸出來<i></i></button><div id="rates" class="seg" role="radiogroup" aria-label="朗讀速度"></div></section>
   <section data-b="engine" hidden><h2>翻譯服務</h2><p id="engNote"></p><div id="engines" class="seg" role="radiogroup" aria-label="翻譯服務"></div>
-  <div id="keyBox" class="keyrow" hidden><input id="key" class="find" type="password" placeholder="貼上金鑰" aria-label="金鑰" autocomplete="off"><button id="keySave" class="act">儲存</button></div></section>
+  <details id="aiHow" hidden><summary></summary><ol></ol><div class="row"><button id="aiKey" class="act">去申請金鑰</button><button id="aiBill" class="plain">加值和用量</button></div></details>
+  <div id="keyBox" class="keyrow" hidden><input id="key" class="find" type="password" placeholder="貼上金鑰" aria-label="金鑰" autocomplete="off"><button id="keySave" class="act">儲存</button></div>
+  <div id="aiMore" hidden><div id="aiBest" class="seg" role="radiogroup" aria-label="翻譯品質"></div><p id="aiNote"></p></div></section>
   <section data-b="ears" hidden><h2>離線語音模型</h2><p>一直聽不會中斷，每句之間不漏字，也能自動分辨是誰在說哪種語言。手機的語音辨識不能用時，語音翻譯和雙人對話也會改用它。支援中文、粵語、英文、日文、韓文。</p>
   <button id="useEars" class="sw" role="switch">連續翻譯用這個模型聽<i></i></button><div id="earsRow"></div></section>
   <section data-b="packs" hidden><h2>語音套件</h2><p>「聽」是語音辨識，「唸」是朗讀。下載後聽和唸不用連網，翻譯還是要連網。</p>
@@ -461,7 +466,7 @@ async function typed(heard){
   if(!q){draft=null;return paint(null)}
   if(q.length>PART)paint(null,'文字比較長，正在分段翻譯…');
   try{
-    let o={to,...await translate(q,from,to)};if(heard)o.src=from;
+    let o={to,...await translate(q,from,to,V.on)};if(heard)o.src=from; // 還在聽的時候先用免費的，說完再用自己的服務
     if(n!==seq)return;
     if(from==='auto'&&already(o,q,to))try{ // 打的就是目標語言：反過來翻成另一種
       const x=await translate(q,to,other(to));if(n!==seq)return;
@@ -488,7 +493,7 @@ $('verify').onclick=async()=>{
 let undo='';
 const drawClear=()=>$('clear').textContent=!$('q').value&&undo?'復原':'清除';
 const fill=t=>{if(t.length>MAXLEN)toast('文字太長，只取前 20,000 字');$('q').value=t.slice(0,MAXLEN)};
-const typeSoon=()=>{clearTimeout(typeT);typeT=setTimeout(typed,saving($('q').value,S.text.from,S.text.to)?1200:400)};
+const typeSoon=()=>{clearTimeout(typeT);typeT=setTimeout(typed,saving($('q').value,S.text.from,S.text.to)?1200:AI[S.engine]?900:400)};
 
 /* ---- 麥克風權限 ---- */
 let want='live';
@@ -799,7 +804,7 @@ const BLOCKS=[
  ['look','配色','M12 3a9 9 0 1 0 0 18c2 0 1-2 1-3s1-2 3-2h2c2 0 3-2 3-4 0-5-4-9-9-9zM7.500 11h.01M11 7.500h.01M16 9h.01',()=>LOOK()[1]],
  ['rate','朗讀','M4 9v6h4l5 4V5L8 9zM17 8v8M20.500 10v4',()=>S.speak?'速度'+(RATES.find(x=>x[0]===S.rate)?.[1]||'正常'):'不自動唸']]],
 ['翻譯',[
- ['engine','翻譯服務','M4 6h9M8.500 4v2c0 4-2 7-5 8M6 9c1 3 3 5 6 6M11 20l4.500-10L20 20M12.500 17h6',()=>(paid.why?'!':'')+{free:'免費 Google',deepl:'DeepL',google:'Google 官方'}[S.engine]],
+ ['engine','翻譯服務','M4 6h9M8.500 4v2c0 4-2 7-5 8M6 9c1 3 3 5 6 6M11 20l4.500-10L20 20M12.500 17h6',()=>(paid.why?'!':'')+ENGS[S.engine]],
  ['offline','離線翻譯','M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14',()=>{const busy=Object.keys(D.dl).filter(k=>MODELS[k]).length,n=new Set([...Offline.have].flatMap(p=>p.split('-')).filter(b=>b!=='en'&&offlineNeeds(b).every(p=>Offline.have.has(p)))).size;return busy?'下載中':n?'已下載 '+n+' 種':'還沒下載'}],
  ['gloss','固定譯名','M4 5h7a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-5a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h5z',()=>G.length?G.length+' 筆':'還沒有']]],
 ['語音和拍照',[
@@ -1216,14 +1221,30 @@ $('useOffline').onclick=()=>{S.offline=!S.offline;save('set',S);drawOffline()};
 /* ---- 朗讀速度、翻譯服務 ---- */
 const RATES=[[.55,'很慢'],[.8,'稍慢'],[1,'正常'],[1.25,'快']];
 const seg=(box,list,now,pick)=>$(box).replaceChildren(...list.map(([v,n])=>{const b=el('button',n);b.setAttribute('role','radio');b.setAttribute('aria-checked',v===now);b.onclick=()=>pick(v);return b}));
-const ENG={free:'不用申請，直接能用。但不是官方開放給 App 的介面，哪天可能失效。',deepl:'到 deepl.com 申請 API 金鑰，貼在下面。沒說完的句子和不支援的語言仍用免費的 Google。',google:'到 Google Cloud 開通 Cloud Translation API 並建立金鑰，貼在下面。超過免費額度會向你收費。'};
+const ENGS={free:'免費 Google',deepl:'DeepL',google:'Google 官方',openai:'ChatGPT',claude:'Claude',gemini:'Gemini'};
+const AIEND='沒說完的句子，還有連不上或額度用完時，仍用免費的 Google。';
+// [申請金鑰的網頁, 加值和用量的網頁, 步驟…]
+const HOW={
+  gemini:['https://aistudio.google.com/apikey','https://aistudio.google.com/rate-limit','按「去申請金鑰」，用你的 Google 帳號登入，同意條款。','按「Create API key」，再按複製，把整串金鑰複製起來。','回到這裡貼上，按「儲存」。出現「可以用了」就完成。','不用信用卡就有免費額度，但每分鐘和每天有次數限制。連續翻譯和字幕句子多，比較容易用完。'],
+  openai:['https://platform.openai.com/api-keys','https://platform.openai.com/settings/organization/billing/overview','按「加值和用量」，用 OpenAI 帳號登入，先買點數（最少 5 美元）。ChatGPT Plus 的月費不包含這個。','按「去申請金鑰」，再按「Create new secret key」，把整串金鑰複製起來。它只會顯示一次。','回到這裡貼上，按「儲存」。出現「可以用了」就完成。','買點數時會預設打開自動加值（auto-reload），不想自動扣款要關掉。'],
+  claude:['https://platform.claude.com/keys/api-keys','https://platform.claude.com/spending/billing','按「加值和用量」，登入 Claude Console，先買點數。Claude Pro 的月費不包含這個；Max、Ultra、Team 方案每月有附 API 額度，可以在 Console 領。','按「去申請金鑰」，再按「Create key」。如果先問你要用在哪裡，選「Somewhere else」。Scope 選一個工作區，不要選 Organization。','把整串金鑰複製起來，它只會顯示一次。','回到這裡貼上，按「儲存」。出現「可以用了」就完成。'],
+};
+let howFor='';
+const ENG={gemini:'用你自己的 Google 帳號，讓 Gemini 翻譯。有免費額度，適合先試。'+AIEND,openai:'用你自己的 OpenAI 帳號，讓 ChatGPT 的模型翻譯，按用量付費。'+AIEND,claude:'用你自己的 Claude Console 帳號，讓 Claude 翻譯，按用量付費。'+AIEND,free:'不用申請，直接能用。但不是官方開放給 App 的介面，哪天可能失效。',deepl:'到 deepl.com 申請 API 金鑰，貼在下面。沒說完的句子和不支援的語言仍用免費的 Google。',google:'到 Google Cloud 開通 Cloud Translation API 並建立金鑰，貼在下面。超過免費額度會向你收費。'};
 function drawPrefs(){
   $('autoSay').setAttribute('aria-checked',S.speak);$('keepPic').setAttribute('aria-checked',S.keepPic);
   seg('rates',RATES,S.rate,v=>{S.rate=v;save('set',S);drawPrefs();drawBlocks();say('你好，很高興認識你','zh-TW')});
-  seg('engines',[['free','免費 Google'],['deepl','DeepL'],['google','Google 官方']],S.engine,v=>{S.engine=v;paid.until=0;paid.why='';save('set',S);drawPrefs();drawBlocks()});
+  seg('engines',Object.entries(ENGS),S.engine,v=>{S.engine=v;paid.until=0;paid.why='';save('set',S);drawPrefs();drawBlocks()});
   const own=S.engine!=='free',have=own&&N.hasKey(S.engine);
   $('engNote').textContent=ENG[S.engine]+(own&&paid.why?'（目前：'+paid.why+'）':'');
   $('keyBox').hidden=!own;$('key').placeholder=have?'已儲存。要換再貼新的':'貼上金鑰';$('keySave').textContent=have&&!$('key').value?'刪除':'儲存';
+  const ai=AI[S.engine],how=HOW[S.engine];$('aiHow').hidden=$('aiMore').hidden=!ai;if(!ai)return;
+  $('aiHow').firstElementChild.textContent='怎麼連結 '+ai.n;
+  const now=S.engine+have;if(howFor!==now){howFor=now;$('aiHow').open=!have} // 存好金鑰就收起來
+  $('aiHow').querySelector('ol').replaceChildren(...how.slice(2).map(t=>el('li',t)));
+  $('aiKey').onclick=()=>N.web(how[0]);$('aiBill').onclick=()=>N.web(how[1]);$('aiBill').textContent=S.engine==='gemini'?'看剩餘次數':'加值和用量';
+  seg('aiBest',[[false,'快又便宜'],[true,'翻得更好']],!!S.best,v=>{S.best=v;memo.clear();paid.until=0;paid.why='';save('set',S);drawPrefs();drawBlocks()});
+  $('aiNote').textContent='使用的模型：'+ai.m[S.best?1:0]+'。'+(S.best?'比較慢，'+{openai:'費用大約是「快又便宜」的 10 倍。',claude:'費用大約是「快又便宜」的 20 倍。',gemini:'付費使用時也比較貴。'}[S.engine]:'')+'要翻的文字會傳給 '+{openai:'OpenAI',claude:'Anthropic',gemini:'Google'}[S.engine]+'，照片和聲音不會。'+(S.engine==='gemini'?'用免費額度時，Google 會拿內容改進產品，不要翻私密的內容。':'');
 }
 $('keepPic').onclick=()=>{S.keepPic=!S.keepPic;save('set',S);drawPrefs()};
 $('autoSay').onclick=()=>{S.speak=!S.speak;save('set',S);drawPrefs();drawBlocks()};
@@ -1234,7 +1255,7 @@ $('keySave').onclick=async()=>{
   if(!N.setKey(S.engine,k))return toast('金鑰存不進去，請再試一次');
   paid.until=0;paid.bad.clear();paid.why='';
   if(!k){drawPrefs();return toast('已刪除金鑰')}
-  toast('正在測試…');const o=await tryOfficial('你好','zh-TW','en');drawPrefs();
+  toast('正在測試…');const t0=Date.now(),o=await tryOfficial('你好','zh-TW','en');drawPrefs();drawBlocks();if(o)N.log('翻譯服務 '+S.engine+' 可以用，'+(Date.now()-t0)+' 毫秒');
   toast(o?'可以用了：你好 → '+o.t:paid.why||'連不上，請檢查網路');
 };
 /* ---- 固定譯名 ---- */
@@ -1276,7 +1297,7 @@ function restore(text){
 }
 
 /* ---- 運作紀錄 ---- */
-const logAll=()=>'即時翻譯-奇奇828 v'+VERSION+'\n'+N.device()+'\n設定：'+JSON.stringify({text:S.text,live:S.live,talk:S.talk,engine:S.engine,offline:S.offline,ears:S.ears,pack:S.pack})+'\n模型：'+[Have.asr&&'語音',...Have.ocr,...Offline.have].filter(Boolean).join('、')+'\n\n'+(N.readLog()||'還沒有紀錄');
+const logAll=()=>'即時翻譯-奇奇828 v'+VERSION+'\n'+N.device()+'\n設定：'+JSON.stringify({text:S.text,live:S.live,talk:S.talk,engine:S.engine,best:S.best,offline:S.offline,ears:S.ears,pack:S.pack})+'\n模型：'+[Have.asr&&'語音',...Have.ocr,...Offline.have].filter(Boolean).join('、')+'\n\n'+(N.readLog()||'還沒有紀錄');
 function openLog(){SB=wideSet()?SB:null;show('log');$('logText').textContent=logAll();$('logText').scrollTop=1e9}
 $('logCopy').onclick=()=>{N.copy(logAll());toast('已複製')};$('logShare').onclick=()=>N.share(logAll());
 $('logClear').onclick=()=>{N.clearLog();openLog();toast('已清除')};

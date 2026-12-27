@@ -106,7 +106,7 @@ footer p{max-width:none;margin-bottom:6px}
     <h1>即時翻譯-奇奇828</h1>
     <p>打字、說話、拍照都能翻，也能一邊聽一邊翻。支援 114 種語言，下載後沒網路也能用。</p>
     <a class="get" id="dl" href="https://github.com/4CHI828/LiveTranslate/releases/latest">下載 App<small id="sz">約 41.5 MB</small></a>
-    <p class="soft">最新版本 <span id="ver">v1.0.5</span>，Android 8 以上的手機和平板。免費，沒有廣告，不用註冊。<a href="https://github.com/4CHI828/LiveTranslate/releases">所有版本</a></p>
+    <p class="soft">最新版本 <span id="ver">v1.0.6</span>，Android 8 以上的手機和平板。免費，沒有廣告，不用註冊。<a href="https://github.com/4CHI828/LiveTranslate/releases">所有版本</a></p>
   </div>
   <div>
     <div class="sign" id="demo" aria-live="polite">
@@ -120,7 +120,7 @@ footer p{max-width:none;margin-bottom:6px}
 </div></header>
 
 <nav aria-label="頁面目錄"><div class="wrap">
-  <a href="#install">安裝</a><a href="#which">用哪個功能</a><a href="#photo">怎麼用</a><a href="#offline">出國前準備</a><a href="#langs">語言</a><a href="#faq">常見問題</a><a href="#privacy">隱私</a>
+  <a href="#install">安裝</a><a href="#which">用哪個功能</a><a href="#photo">怎麼用</a><a href="#offline">出國前準備</a><a href="#ai">AI 翻譯</a><a href="#langs">語言</a><a href="#faq">常見問題</a><a href="#privacy">隱私</a>
 </div></nav>
 
 <main class="wrap">
@@ -275,6 +275,44 @@ footer p{max-width:none;margin-bottom:6px}
   </table></div>
 </section>
 
+<section id="ai">
+  <h2>用 ChatGPT、Claude 或 Gemini 翻譯</h2>
+  <p>App 不用設定就能翻譯。想讓口語、菜名和整段對話翻得更自然，可以連結其中一個 AI，用你自己的帳號。沒用過的話，建議先試 Gemini，它有免費額度。</p>
+  <div class="tbl"><table>
+    <thead><tr><th>服務</th><th>費用</th><th>要注意</th></tr></thead>
+    <tbody>
+      <tr><th>Gemini</th><td data-k="費用">有免費額度，不用信用卡</td><td data-k="要注意">每分鐘和每天有次數限制。用免費額度時，Google 會拿內容改進產品，不要翻私密的內容</td></tr>
+      <tr><th>ChatGPT</th><td data-k="費用">按用量付費，最少先買 5 美元點數</td><td data-k="要注意">ChatGPT Plus 的月費不包含這個</td></tr>
+      <tr><th>Claude</th><td data-k="費用">按用量付費，要先買點數</td><td data-k="要注意">Claude Pro 的月費不包含這個；Max、Ultra、Team 方案每月有附 API 額度</td></tr>
+    </tbody>
+  </table></div>
+  <p class="soft">照 2026 年 12 月的官方價格估算，用「快又便宜」翻 1,000 句短句，ChatGPT 或 Claude 大約不到 0.1 美元。「翻得更好」大約貴 10 到 20 倍。實際費用以官網為準。</p>
+  <h3>第一步：在 App 選服務</h3>
+  <p>打開「設定 → 翻譯服務」，選 ChatGPT、Claude 或 Gemini。畫面上會列出步驟，也有按鈕直接打開申請網頁。</p>
+  <h3>第二步：申請金鑰</h3>
+  <div class="faq">
+  <details open><summary>Gemini</summary>
+    <ol><li>打開 <a href="https://aistudio.google.com/apikey">Google AI Studio 的 API Keys 頁</a>，用 Google 帳號登入，同意條款。</li><li>按「Create API key」。</li><li>按複製，把整串金鑰複製起來。</li></ol></details>
+  <details><summary>ChatGPT（OpenAI）</summary>
+    <ol><li>打開 <a href="https://platform.openai.com/settings/organization/billing/overview">OpenAI 的 Billing 頁</a>，登入後加付款方式，買點數。買的時候會預設打開自動加值（auto-reload），不想自動扣款要關掉。</li><li>打開 <a href="https://platform.openai.com/api-keys">API keys 頁</a>，按「Create new secret key」。</li><li>把整串金鑰複製起來。它只會顯示一次，沒複製到就再建一個。</li></ol></details>
+  <details><summary>Claude（Anthropic）</summary>
+    <ol><li>打開 <a href="https://platform.claude.com/spending/billing">Claude Console 的 Billing 頁</a>，登入後買點數。有 Max、Ultra 或 Team 方案的話，可以在 Console 領每月附的 API 額度。</li><li>打開 <a href="https://platform.claude.com/keys/api-keys">API keys 頁</a>，按「Create key」。如果先問你要用在哪裡，選「Somewhere else」。</li><li>「Expires」是金鑰的期限，到期要再申請一個。「Scope」選一個工作區，不要選 Organization。</li><li>把整串金鑰複製起來，它只會顯示一次。</li></ol></details>
+  </div>
+  <h3>第三步：貼回 App</h3>
+  <ol>
+    <li>回到「設定 → 翻譯服務」，把金鑰貼進欄位，按「儲存」。</li>
+    <li>App 會馬上試翻一句。出現「可以用了」就完成，之後的翻譯都會用它。</li>
+    <li>想換品質就選「快又便宜」或「翻得更好」。想換回來，選「免費 Google」。</li>
+  </ol>
+  <h3>連結之後</h3>
+  <ul>
+    <li>文字、語音、連續翻譯、雙人對話、拍照、螢幕翻譯和字幕都會用它。拍照時只送認出來的字，不送照片。</li>
+    <li>連續翻譯還沒說完的句子先用免費的 Google，說完才用 AI 翻，比較省。</li>
+    <li>沒網路、額度用完或服務太忙時，會自動改用免費的 Google 或離線翻譯，並告訴你原因。</li>
+    <li>金鑰等於你的付款權限，不要給別人，也不要截圖貼出去。它加密存在手機裡，不會進備份檔。覺得外流了，到申請的網頁刪掉它，再建一個。</li>
+  </ul>
+</section>
+
 <section id="langs">
   <h2>支援的語言</h2>
   <p>連網時，文字翻譯支援 114 種語言，選單可以用中文或英文搜尋。其他功能支援的範圍不同：</p>
@@ -295,7 +333,9 @@ footer p{max-width:none;margin-bottom:6px}
   <details open><summary>按了語音翻譯，沒有反應</summary>
     <p>語音辨識多半是由 Google App 處理，它也需要麥克風權限。到「設定 → 權限檢查」，把「麥克風」和「語音辨識服務」處理到打勾。還是不行的話，下載「設定 → 離線語音模型」，中文、粵語、英文、日文、韓文就不用靠手機的語音辨識。</p></details>
   <details><summary>顯示翻不出來，請檢查網路</summary>
-    <p>App 預設用 Google 翻譯的免費網頁介面，不是官方提供給 App 的服務，短時間翻太多可能會被限流，過一會兒就好。先下載離線翻譯的話，連不上或網路太慢時，會自動改用離線的。也可以在「設定 → 翻譯服務」填自己申請的 DeepL 或 Google Cloud 金鑰。</p></details>
+    <p>App 預設用 Google 翻譯的免費網頁介面，不是官方提供給 App 的服務，短時間翻太多可能會被限流，過一會兒就好。先下載離線翻譯的話，連不上或網路太慢時，會自動改用離線的。也可以在「設定 → 翻譯服務」改用自己的服務，見<a href="#ai">用 ChatGPT、Claude 或 Gemini 翻譯</a>。</p></details>
+  <details><summary>連結 AI 時，出現金鑰不對或額度用完</summary>
+    <p>「金鑰不對」多半是沒有複製到整串，刪掉後重新複製貼上。「額度用完了，要到官網加值」是帳戶裡沒有點數，ChatGPT Plus 和 Claude Pro 的月費不能用在這裡。「用得太快，或今天的次數用完了」常見於 Gemini 的免費額度，過一會兒或隔天再用。「模型已經停用」表示要更新 App。</p></details>
   <details><summary>有翻譯，但不會唸出來</summary>
     <p>手機沒有那個語言的朗讀語音。到「設定 → 語音套件」，在「唸」那一欄按下載。</p></details>
   <details><summary>不想讓它唸出聲音</summary>
@@ -320,7 +360,7 @@ footer p{max-width:none;margin-bottom:6px}
 <section id="privacy">
   <h2>隱私</h2>
   <ul>
-    <li><b>文字：</b>連網翻譯時，要翻的文字會送到翻譯服務。預設是 Google，連不上時會用 MyMemory；你有設定 DeepL 或 Google Cloud 就會送到那裡。用離線翻譯時，文字不會離開手機。</li>
+    <li><b>文字：</b>連網翻譯時，要翻的文字會送到翻譯服務。預設是 Google，連不上時會用 MyMemory；你有設定 ChatGPT、Claude、Gemini、DeepL 或 Google Cloud 就會送到那裡。用離線翻譯時，文字不會離開手機。</li>
     <li><b>聲音：</b>由手機的語音辨識服務處理，可能會傳到它的伺服器。用離線語音模型時，聲音不會離開手機。</li>
     <li><b>照片和螢幕畫面：</b>認字在手機上完成，圖不會上傳，也不會存進相簿。拍照翻譯的照片會留在 App 裡，最多 40 張，讓你從紀錄再打開；刪掉那筆紀錄就一起刪除，也可以在「設定 → 拍照認字」關掉。按「地圖」時，那句原文會交給你手機上的地圖 App。</li>
     <li><b>紀錄、收藏和金鑰：</b>只存在手機裡。金鑰有加密，也不會放進備份檔。</li>
