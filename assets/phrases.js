@@ -52,3 +52,71 @@ const PHRASES=[
  ['我的護照不見了','I lost my passport.','パスポートをなくしました。','pasupōto o nakushimashita','여권을 잃어버렸어요.'],
  ['我的手機不見了','I lost my phone.','携帯電話をなくしました。','keitai denwa o nakushimashita','휴대폰을 잃어버렸어요.']]],
 ];
+
+/* 短句的離線譯文：只有一兩個字時，離線模型常翻得很離譜，所以直接用這裡的。每行是 中文說法,別的說法|英文|日文|韓文 */
+const SHORT=`早安,早上好,早|Good morning|おはようございます|좋은 아침이에요
+午安,下午好|Good afternoon|こんにちは|안녕하세요
+晚上好|Good evening|こんばんは|안녕하세요
+晚安|Good night|おやすみなさい|안녕히 주무세요
+你好,您好,哈囉,嗨|Hello|こんにちは|안녕하세요
+謝謝,謝謝你,謝謝您,多謝,感謝|Thank you|ありがとうございます|감사합니다
+不客氣|You're welcome|どういたしまして|천만에요
+對不起,抱歉|I'm sorry|ごめんなさい|죄송합니다
+不好意思,請問|Excuse me|すみません|저기요
+沒關係|It's okay|大丈夫です|괜찮아요
+再見|Goodbye|さようなら|안녕히 계세요
+掰掰,拜拜|Bye-bye|バイバイ|안녕
+好的,好|Okay|わかりました|알겠어요
+是,對,是的|Yes|はい|네
+不是|No|いいえ|아니요
+不要|No, thank you|いりません|필요 없어요
+可以|That's fine|いいですよ|괜찮아요
+不行,不可以|No, you can't|だめです|안 돼요
+沒有|No, there isn't|ありません|없어요
+等一下,請等一下,稍等|Just a moment|ちょっと待ってください|잠깐만요
+加油|Good luck|頑張って|힘내세요
+辛苦了|Thank you for your hard work|お疲れ様です|수고하셨습니다
+恭喜|Congratulations|おめでとうございます|축하합니다
+好吃,很好吃|Delicious|おいしいです|맛있어요
+好喝,很好喝|This tastes good|おいしいです|맛있어요
+乾杯|Cheers|乾杯|건배
+我吃飽了|I'm full|お腹がいっぱいです|배불러요
+開動,我開動了|Let's eat|いただきます|잘 먹겠습니다
+買單,結帳,埋單|Check, please|お会計をお願いします|계산해 주세요
+外帶|To go|持ち帰りで|포장이요
+內用|For here|店内で食べます|먹고 갈게요
+救命,救命啊|Help!|助けて！|살려 주세요!
+小心|Be careful|気をつけて|조심하세요
+便宜一點,算便宜一點|Could you make it cheaper?|少し安くしてもらえますか？|좀 깎아 주세요
+歡迎光臨|Welcome|いらっしゃいませ|어서 오세요
+初次見面|Nice to meet you|はじめまして|처음 뵙겠습니다
+請多指教|Nice to meet you|よろしくお願いします|잘 부탁드립니다
+捷運|MRT|地下鉄|지하철
+機車|Scooter|バイク|오토바이
+塑膠袋|Plastic bag|ビニール袋|비닐봉지
+吸管|Straw|ストロー|빨대
+冷氣|Air conditioner|エアコン|에어컨
+行動電源|Power bank|モバイルバッテリー|보조 배터리
+芭樂|Guava|グアバ|구아바
+馬鈴薯|Potato|じゃがいも|감자
+高麗菜|Cabbage|キャベツ|양배추
+優格|Yogurt|ヨーグルト|요거트
+泡麵|Instant noodles|カップラーメン|라면
+便當|Boxed lunch|お弁当|도시락
+珍珠奶茶|Bubble tea|タピオカミルクティー|버블티
+冰塊|Ice|氷|얼음
+去冰|No ice|氷なしで|얼음 빼 주세요
+少冰|Less ice|氷少なめで|얼음 적게요
+少糖|Less sugar|甘さ控えめで|덜 달게 해 주세요
+無糖|No sugar|無糖で|무설탕으로요`;
+const bareQ=t=>t.trim().toLowerCase().replace(/[\s。．.！!？?~～，,、]+$/,'');
+const Short={zh:new Map(),back:{en:new Map(),ja:new Map(),ko:new Map()}};
+{const add=(zs,en,ja,ko)=>{const o={en,ja,ko};for(const z of zs)if(!Short.zh.has(z))Short.zh.set(z,o);for(const k in o){const b=bareQ(o[k]);if(!Short.back[k].has(b))Short.back[k].set(b,zs[0])}};
+for(const l of SHORT.split('\n')){const [z,en,ja,ko]=l.split('|');add(z.split(','),en,ja,ko)}
+for(const [,ps] of PHRASES)for(const [z,en,ja,,ko] of ps)add([bareQ(z)],en,ja,ko)}
+/** 整句剛好是常用短句就回傳譯文（中文是繁體）；翻成別的語言時回傳英文，讓後面的模型接手 */
+function shortOf(q,from,to){
+  const k=bareQ(q);
+  if(from==='zh'){const o=Short.zh.get(k)||(Zh.s2t&&Short.zh.get(Zh.s2t(k)));return o?o[to]?{t:o[to]}:{en:o.en}:null}
+  const z=to==='zh'&&Short.back[from]?.get(k);return z?{t:z}:null;
+}

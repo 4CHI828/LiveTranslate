@@ -57,7 +57,7 @@ textarea::placeholder{color:var(--soft)}
 .money{align-self:start;width:fit-content;margin:10px 0 0;padding:2px 11px;border-radius:9px;background:var(--go);color:#14181d;font-weight:700;font-size:calc(16px*var(--z,1))}
 .rows .money{margin:6px 0 2px;font-size:calc(14px*var(--z,1))}
 #dict{margin-top:14px;font-size:calc(17px*var(--z,1));line-height:1.5}#dict p{margin:0 0 4px;overflow-wrap:anywhere}#dict small{font-size:.82em;color:#ffffffd6;margin-inline-end:8px}
-#more{margin:14px 0 6px}#verify{background:#ffffff26;font-size:15px;min-height:44px;padding:0 14px}
+#more{margin:14px 0 6px}#verify,#goNet{background:#ffffff26;font-size:15px;min-height:44px;padding:0 14px}#goNet{margin-inline-start:10px}
 #via{margin-inline-start:12px;font-size:15px;color:#ffffffd6}
 #backT{margin:10px 0 0;font-size:calc(18px*var(--z,1));overflow-wrap:anywhere}
 .bar{padding:12px var(--side) 16px;display:flex;gap:8px}
@@ -290,7 +290,7 @@ body{zoom:var(--u,1)}#zoom{zoom:calc(1/var(--u,1))}#zoomInfo,#zoomClose{zoom:var
     </div>
   </section>
   <section id="out" class="sign">
-    <div id="outText"><p id="t" class="idle" dir="auto" aria-live="polite">譯文會顯示在這裡</p><p id="r" hidden></p><p id="money" class="money" hidden></p><div id="dict" hidden></div><div id="more" hidden><button id="verify">確認意思</button><span id="via"></span><p id="backT" dir="auto" hidden></p></div></div>
+    <div id="outText"><p id="t" class="idle" dir="auto" aria-live="polite">譯文會顯示在這裡</p><p id="r" hidden></p><p id="money" class="money" hidden></p><div id="dict" hidden></div><div id="more" hidden><button id="verify">確認意思</button><span id="via"></span><button id="goNet" hidden>改用連網</button><p id="backT" dir="auto" hidden></p></div></div>
     <div class="row">
       <button id="say" aria-label="朗讀譯文"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg></button>
       <button id="fav" aria-label="收藏" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.500 9.700l5.900-.8z"/></svg></button>
@@ -460,9 +460,11 @@ function paint(o,msg){
   $('r').textContent=o&&o.r||'';$('r').hidden=!(o&&o.r);
   $('money').hidden=$('backT').hidden=true;$('more').hidden=!o||o.t.length>400;
   $('dict').hidden=!o?.dict;$('dict').replaceChildren(...(o?.dict||[]).map(([pos,w])=>{const d=el('p');d.append(el('small',pos),w.join('、'));return d}));
-  $('via').textContent=!o?'':o.local?(S.offline?'離線翻譯（設定了優先用離線）':o.later?'離線翻譯，網路比較慢，等連網的結果':'離線翻譯'):o.old?'以前翻過的':o.spare?'備援翻譯':'';
+  $('via').textContent=!o?'':o.local?(!S.offline&&o.later?'離線翻譯，網路比較慢，等連網的結果':'離線翻譯'):o.old?'以前翻過的':o.spare?'備援翻譯':'';
+  $('goNet').hidden=!(o?.local&&S.offline);
   if(view==='text')drawLangs();
 }
+$('goNet').onclick=()=>{S.offline=false;save('set',S);toast('有網路時會用連網翻譯，沒網路才用離線');typed()};
 async function typed(heard){
   const q=$('q').value.trim(),n=++seq,{from,to}=heard||S.text;
   clearTimeout(keepT);

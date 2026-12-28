@@ -73,9 +73,12 @@ const Offline={
     if(this.base(src)==='zh'||this.base(to)==='zh')await loadZh();
     const out=[];
     for(const line of q.split('\n')){
-      let t=line.trim();
-      if(t&&this.base(src)==='zh')t=Zh.t2s(t);
-      if(t)for(const p of this.route(src,to)){await this.use(p);t=await Fx.call('run',{pair:p,text:t})}
+      let t=line.trim(),way=this.route(src,to);
+      const s=t&&way.length&&shortOf(t,this.base(src),this.base(to));
+      if(s?.t){out.push(to==='zh-CN'?Zh.t2s(s.t):s.t);continue}
+      if(s){t=s.en;way=way.slice(1)}
+      else if(t&&this.base(src)==='zh')t=Zh.t2s(t);
+      if(t)for(const p of way){await this.use(p);t=await Fx.call('run',{pair:p,text:t})}
       if(this.base(to)==='zh'){
         t=t.replace(/([\u4e00-\u9fff」』）])\s*([,?!:;])\s*/g,(m,a,b)=>a+{',':'，','?':'？','!':'！',':':'：',';':'；'}[b]);
         if(to==='zh-TW')t=Zh.s2t(t);

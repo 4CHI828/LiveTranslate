@@ -843,8 +843,11 @@ await p.evaluate(()=>{HAVE=['en-ja','en-zh','ja-en','zh-en'].flatMap(p=>Object.v
 await p.fill('#q','駅');await wait(3200);assert.equal(await txt(p,'#t'),'離線的');assert.match(await txt(p,'#via'),/等連網的結果/);await wait(2200);assert.equal(await txt(p,'#t'),'[駅]');assert.equal(await txt(p,'#via'),'');await wait(1200);assert.equal(await p.evaluate(()=>H[0].items[0].t),'[駅]');assert.equal(await p.evaluate(()=>onBackup()),false);
 // 已經改打別的，晚到的結果不能蓋上來
 await p.fill('#q','駅前');await wait(3200);await p.evaluate(()=>{NET=''});await p.fill('#q','出口');await wait(2500);assert.equal(await p.evaluate(()=>$('t').textContent!=='[駅前]'),true);
-await p.evaluate(()=>{S.offline=true;return typed()});assert.match(await txt(p,'#via'),/優先用離線/);assert.deepEqual(p.errors,[]);
+await p.evaluate(()=>{S.offline=true;return typed()});assert.equal(await p.isVisible('#goNet'),true);await p.screenshot({path:'build/130-gonet.png'});await p.click('#goNet');await wait(300);assert.equal(await txt(p,'#t'),'[出口]');assert.equal(await p.isVisible('#goNet'),false);assert.equal(await p.evaluate(()=>JSON.parse(localStorage.set).offline),false);assert.deepEqual(p.errors,[]);
 if(MODEL_DIR&&fs.existsSync(MODEL_DIR+'/en-ja')){p=await open();await p.evaluate(()=>{HAVE=['en-ja','zh-en'].flatMap(p=>Object.values(MODELS[p].f).flat().map(f=>p+'/'+f[0]));ev('models',HAVE)});assert.match(await p.evaluate(async()=>(await Offline.translate('晚餐吃什麼','zh-TW','ja')).t),/夕食.*何.*食べ/)}
+
+// 短句不靠離線模型猜；兩個畫面都要能用，別的句子照樣交給模型
+for(const page of ['index.html','overlay.html#caption']){p=await open('light',800,page);assert.deepEqual(await p.evaluate(async()=>{Offline.use=async()=>{};Fx.call=async(k,a)=>'<'+a.pair+':'+a.text+'>';const o=[];for(const a of [['早安','zh-TW','ja'],['晚安。','zh-TW','ja'],['谢谢','zh-CN','ko'],['救命！','auto','en'],['おはようございます。','ja','zh-TW'],['Thank you!','en','zh-CN'],['早安','zh-TW','fr'],['早安大家','zh-TW','ja'],['這個多少錢','zh-TW','ja']])o.push((await Offline.run(...a)).t);return o}),['おはようございます','おやすみなさい','감사합니다','Help!','早安','谢谢','<en-fr:Good morning>','<en-ja:<zh-en:早安大家>>','これはいくらですか？'])}
 
 // 螢幕翻譯：點一句看原文、唸、複製；點空白處和看原圖都會收起來
 p=await open('light',800,'overlay.html#screen');await wait(500);await p.evaluate(()=>ev('shot'));await p.waitForFunction(()=>P.blocks.length,null,{timeout:60000});await wait(100);
