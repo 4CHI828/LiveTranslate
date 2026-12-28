@@ -18,7 +18,7 @@ body{margin:0;background:var(--ground);color:var(--ink);font:17px/1.75 Overpass,
 h1,h2,h3{line-height:1.3;margin:0;text-wrap:balance}
 h1{font-size:clamp(34px,5.4vw,56px);line-height:1.2}
 h2{font-size:clamp(27px,3.6vw,36px);margin-bottom:12px}
-h3{font-size:22px;margin:26px 0 6px}
+h3{font-size:22px;margin:26px 0 6px}#ears tbody th{white-space:nowrap}
 p{margin:0 0 14px;max-width:36em}
 a{color:var(--mark)}
 ol,ul{margin:0 0 14px;padding-left:1.4em;max-width:36em}
@@ -106,7 +106,8 @@ footer p{max-width:none;margin-bottom:6px}
     <h1>即時翻譯-奇奇828</h1>
     <p>打字、說話、拍照都能翻，也能一邊聽一邊翻。支援 114 種語言，下載後沒網路也能用。</p>
     <a class="get" id="dl" href="https://github.com/4CHI828/LiveTranslate/releases/latest">下載 App<small id="sz">約 41.5 MB</small></a>
-    <p class="soft">最新版本 <span id="ver">v1.0.7</span>，Android 8 以上的手機和平板。免費，沒有廣告，不用註冊。<a href="https://github.com/4CHI828/LiveTranslate/releases">所有版本</a></p>
+    <p class="soft">最新版本 <span id="ver">v1.0.8</span>，Android 8 以上的手機和平板。免費，沒有廣告，不用註冊。<a href="https://github.com/4CHI828/LiveTranslate/releases">所有版本</a></p>
+    <p class="soft">不需要離線語音模型的話，也有比較小的<a id="dl2" href="https://github.com/4CHI828/LiveTranslate/releases/latest">精簡版</a>。<a href="#ears">兩個版本差在哪裡</a></p>
   </div>
   <div>
     <div class="sign" id="demo" aria-live="polite">
@@ -172,7 +173,7 @@ footer p{max-width:none;margin-bottom:6px}
   <div>
     <h2 id="voice">語音翻譯</h2>
     <p>按一下，說一句，說完會自動翻好並唸出來。</p>
-    <p>先到「設定 → 離線語音模型」下載（163 MB），左邊選「自動偵測」，中文、粵語、英文、日文、韓文就不用先選語言：聽到外文翻成中文，聽到中文翻成你最近用的外文。</p>
+    <p>先下載<a href="#ears">離線語音模型</a>，左邊選「自動偵測」，就不用先選語言：聽到外文翻成中文，聽到中文翻成你最近用的外文。</p>
     <p>沒有下載的話，要先在左邊選好對方說的語言。</p>
     <h2 id="live" style="margin-top:44px">連續翻譯</h2>
     <p>手機一直聽，話還沒說完就先顯示譯文，說完自動接下一句。</p>
@@ -181,7 +182,7 @@ footer p{max-width:none;margin-bottom:6px}
       <li>打開「自動朗讀」會把譯文唸出來，建議戴耳機。</li>
       <li>「只看譯文」會收起原文，畫面放得下更多譯文。</li>
       <li>停止後可以複製或分享全部內容，也會存進「紀錄」。</li>
-      <li>到「設定 → 離線語音模型」下載後（163 MB），中文、粵語、英文、日文、韓文會一直聽不中斷，句子之間比較不會漏字。</li>
+      <li>下載<a href="#ears">離線語音模型</a>後會一直聽不中斷，句子之間比較不會漏字。</li>
     </ul>
   </div>
   <img class="phone" loading="lazy" src="img/live.webp" width="786" height="1600" alt="連續翻譯：英文導覽逐句翻成中文，最新一句字最大">
@@ -198,7 +199,7 @@ footer p{max-width:none;margin-bottom:6px}
     </ol>
     <p>不想開口時，按中間的「常用句」選一句，或按「打字」自己打，會翻給對方看並唸出來。打字時按「換對方打」，就能把手機交給對方。</p>
     <p>前面說過的話留在上面，往回捲就看得到，按「分享」可以傳出整段對話。對方說到價錢時，你這邊會標出台幣。</p>
-    <p>下載離線語音模型後，可以按中間的「免按對話」，App 會自己分辨是誰在說話。兩邊都要是中文、粵語、英文、日文或韓文。</p>
+    <p>下載離線語音模型後，可以按中間的「免按對話」，App 會自己分辨是誰在說話。快速模型支援中文、粵語、英文、日文、韓文；其他語言要用多語言模型，而且兩個人說的話要用不同的文字，例如中文和泰文、中文和法文。</p>
   </div>
   <img class="phone" loading="lazy" src="img/talk.webp" width="786" height="1600" alt="雙人對話：上半部日文倒過來給對方看，下半部是中文，價錢旁邊標出台幣">
 </section>
@@ -212,7 +213,7 @@ footer p{max-width:none;margin-bottom:6px}
   <div class="tbl"><table>
     <thead><tr><th>聲音來源</th><th>什麼時候用</th><th>要先準備</th></tr></thead>
     <tbody>
-      <tr><th>手機播放的聲音</th><td data-k="什麼時候用">戴耳機看影片也可以</td><td data-k="要先準備">下載離線語音模型。只支援中文、粵語、英文、日文、韓文</td></tr>
+      <tr><th>手機播放的聲音</th><td data-k="什麼時候用">戴耳機看影片也可以</td><td data-k="要先準備">下載<a href="#ears">離線語音模型</a>，看模型支援哪些語言</td></tr>
       <tr><th>用麥克風聽</th><td data-k="什麼時候用">其他語言，或影片 App 不讓別人擷取聲音</td><td data-k="要先準備">影片要開喇叭</td></tr>
     </tbody>
   </table></div>
@@ -268,11 +269,28 @@ footer p{max-width:none;margin-bottom:6px}
     <tbody>
       <tr><th>文字、照片的譯文</th><td data-k="先下載">離線翻譯</td><td data-k="支援">28 種，見下面的<a href="#langs">語言</a></td></tr>
       <tr><th>拍照認字</th><td data-k="先下載">中文、日文、英文字母內建</td><td data-k="支援">韓文、泰文、俄文、希臘文等要另外下載</td></tr>
-      <tr><th>連續翻譯、免按對話、手機聲音的字幕</th><td data-k="先下載">離線語音模型</td><td data-k="支援">中文、粵語、英文、日文、韓文</td></tr>
-      <tr><th>語音翻譯</th><td data-k="先下載">語音套件的「聽」，或離線語音模型</td><td data-k="支援">語音套件看手機有沒有提供；離線語音模型支援中文、粵語、英文、日文、韓文</td></tr>
+      <tr><th>連續翻譯、免按對話、手機聲音的字幕</th><td data-k="先下載"><a href="#ears">離線語音模型</a></td><td data-k="支援">快速模型 5 種，多語言模型 28 種</td></tr>
+      <tr><th>語音翻譯</th><td data-k="先下載">語音套件的「聽」，或離線語音模型</td><td data-k="支援">語音套件看手機有沒有提供；離線語音模型同上</td></tr>
       <tr><th>把譯文唸出來</th><td data-k="先下載">語音套件的「唸」</td><td data-k="支援">看手機的朗讀引擎</td></tr>
     </tbody>
   </table></div>
+</section>
+
+<section id="ears">
+  <h2>離線語音模型</h2>
+  <p>聲音直接在手機裡變成文字，不用連網，也不會傳出去。到「設定 → 離線語音模型」下載，兩個可以只裝一個，也可以都裝。</p>
+  <div class="tbl"><table>
+    <thead><tr><th>模型</th><th>聽得懂</th><th>大小</th><th>特色</th></tr></thead>
+    <tbody>
+      <tr><th>快速模型</th><td data-k="聽得懂">中文、粵語、英文、日文、韓文</td><td data-k="大小">下載 163 MB，安裝後約 240 MB</td><td data-k="特色">反應快，說話的同時就會出字</td></tr>
+      <tr><th>多語言模型</th><td data-k="聽得懂">28 種語言</td><td data-k="大小">下載 879 MB，安裝後約 960 MB</td><td data-k="特色">會加標點，中文在遠處或吵的地方錯得比較少；慢好幾倍，使用時約需 2 GB 記憶體</td></tr>
+    </tbody>
+  </table></div>
+  <p>多語言模型支援中文、粵語、英文、日文、韓文、越南文、印尼文、法文、德文、西班牙文、義大利文、葡萄牙文、俄文、土耳其文、阿拉伯文、印地文、荷蘭文、波蘭文、捷克文。泰文、匈牙利文、羅馬尼亞文、希臘文、瑞典文、丹麥文、芬蘭文、馬來文、菲律賓文也能聽，但比較容易聽錯。</p>
+  <p>兩個都裝時，中文、粵語、英文、日文、韓文預設用快速模型，可以在同一頁改成多語言模型；其他語言和「自動偵測」一律用多語言模型。只去日本或韓國，裝快速模型就夠了。</p>
+  <h3>完整版和精簡版</h3>
+  <p>App 有兩個版本，差別只在有沒有離線語音模型的功能。精簡版的安裝檔少約 12 MB，沒有離線語音模型、免按對話和「手機播放的聲音」字幕，其他都一樣。</p>
+  <p>兩個版本可以直接互相覆蓋安裝，設定、紀錄和下載的翻譯模型都會留著。裝好之後想換，到「設定 → 離線語音模型」最下面按「更換」。</p>
 </section>
 
 <section id="ai">
@@ -331,7 +349,7 @@ footer p{max-width:none;margin-bottom:6px}
   <p>先到「設定 → 權限檢查」看有沒有紅色的項目，再按「一鍵測試」，App 會告訴你是哪一項功能有問題。</p>
   <div class="faq">
   <details open><summary>按了語音翻譯，沒有反應</summary>
-    <p>語音辨識多半是由 Google App 處理，它也需要麥克風權限。到「設定 → 權限檢查」，把「麥克風」和「語音辨識服務」處理到打勾。還是不行的話，下載「設定 → 離線語音模型」，中文、粵語、英文、日文、韓文就不用靠手機的語音辨識。</p></details>
+    <p>語音辨識多半是由 Google App 處理，它也需要麥克風權限。到「設定 → 權限檢查」，把「麥克風」和「語音辨識服務」處理到打勾。還是不行的話，下載<a href="#ears">離線語音模型</a>，就不用靠手機的語音辨識。</p></details>
   <details><summary>顯示翻不出來，請檢查網路</summary>
     <p>App 預設用 Google 翻譯的免費網頁介面，不是官方提供給 App 的服務，短時間翻太多可能會被限流，過一會兒就好。先下載離線翻譯的話，連不上或網路太慢時，會自動改用離線的。也可以在「設定 → 翻譯服務」改用自己的服務，見<a href="#ai">用 ChatGPT、Claude 或 Gemini 翻譯</a>。</p></details>
   <details><summary>連結 AI 時，出現金鑰不對或額度用完</summary>
@@ -399,8 +417,9 @@ const openAt=()=>{const d=location.hash.length>1&&document.getElementById(locati
 addEventListener('hashchange',openAt);openAt();
 // 帶入最新版本和直接下載連結；查不到時保留「最新版」頁面
 fetch('https://api.github.com/repos/4CHI828/LiveTranslate/releases/latest').then(r=>r.ok?r.json():Promise.reject()).then(r=>{
-  const a=r.assets.find(a=>a.name.endsWith('.apk'));$('ver').textContent=r.tag_name;
+  const apk=lite=>r.assets.find(a=>a.name.endsWith('.apk')&&a.name.includes('-lite-')===lite),a=apk(false),b=apk(true);$('ver').textContent=r.tag_name;
   if(a){$('dl').href=a.browser_download_url;$('sz').textContent='約 '+(a.size/1048576).toFixed(1)+' MB'}
+  if(b)$('dl2').href=b.browser_download_url;
 }).catch(()=>{});
 </script>
 </body>

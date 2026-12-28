@@ -1,7 +1,7 @@
 'use strict';
 /* App 畫面（index.html）和懸浮視窗（overlay.html）共用：語言、儲存、翻譯、麥克風、匯率。
    N 是 Android 提供的功能（Core.java）。每個畫面要自己定義 toast()。 */
-const VERSION='1.0.7';
+const VERSION='1.0.8';
 addEventListener('error',e=>N.log('畫面錯誤：'+e.message+' '+(e.filename||'').split('/').pop()+':'+e.lineno));
 addEventListener('unhandledrejection',e=>N.log('畫面錯誤：'+(e.reason?.message||e.reason)));
 const $=id=>document.getElementById(id);
@@ -111,7 +111,7 @@ const lang=c=>LANGS.find(l=>l[0]===c)||[c,c==='auto'?'自動偵測':c,c];
 /* ---- 儲存 ---- */
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('手機空間不足，紀錄沒有存到')}};
-const S=Object.assign({text:{from:'auto',to:'en'},live:{from:'en',to:'zh-TW'},talk:{from:'zh-TW',to:'ja'},phrase:'ja',auto:false,pack:true,offline:false,recent:[],ears:true,rate:1,engine:'free',speak:true,only:false,keepPic:true,best:false},load('set',{}));
+const S=Object.assign({text:{from:'auto',to:'en'},live:{from:'en',to:'zh-TW'},talk:{from:'zh-TW',to:'ja'},phrase:'ja',auto:false,pack:true,offline:false,recent:[],ears:true,rate:1,engine:'free',speak:true,only:false,keepPic:true,best:false,fine:false},load('set',{}));
 const histRaw=()=>{try{return localStorage.getItem('hist')}catch(e){return null}};
 let H=load('hist',[]),seen=histRaw();
 /** App 和字幕視窗各拿著一份紀錄：存之前先把對方改過的拿進來，才不會互相蓋掉。有變就回傳 true。 */

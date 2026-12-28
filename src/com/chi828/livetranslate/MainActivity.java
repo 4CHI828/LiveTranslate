@@ -16,6 +16,7 @@ import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.provider.MediaStore;
 import android.provider.Settings;
 import android.speech.SpeechRecognizer;
@@ -43,7 +44,14 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         if (state == null) incoming = getIntent();
-        core = new Core(this, "index.html");
+        final long born = SystemClock.elapsedRealtime();
+        core = new Core(this, "index.html", new Runnable() {
+            @Override
+            public void run() {
+                if (SystemClock.elapsedRealtime() - born > 10000) recreate();
+                else finish(); // 一打開就壞，重開也沒用
+            }
+        });
         core.web.addJavascriptInterface(new App(), "App");
         setContentView(core.web);
     }
@@ -449,6 +457,12 @@ public class MainActivity extends Activity {
                 if (!"true".equals(handled)) finish();
             }
         });
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level >= TRIM_MEMORY_UI_HIDDEN) Cue.unload(); // 離開畫面就把模型佔的記憶體還給手機
     }
 
     @Override

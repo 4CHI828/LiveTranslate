@@ -31,7 +31,7 @@ const fake=dict=>{
         const t=JSON.parse(q).text.map(x=>'AI:'+(dict[x]||x));if(window.AIBAD)t.pop();
         return rx(i,200,JSON.stringify(back(window.AIRAW||JSON.stringify({src:/[\u3040-\u30ff]/.test(q)?'ja-JP':/[a-z]{3}/i.test(JSON.parse(q).text.join(''))?'en':'zh-Hant',t,...(sys.includes('"r"')?{r:'yomikata'}:{})}))));
       }
-      if(s==='deepl')rx(i,200,JSON.stringify({translations:d.text.map(x=>({text:'DL:'+(dict[x]||x),detected_source_language:'EN'}))}));else rx(i,200,JSON.stringify({data:{translations:d.q.map(x=>({translatedText:'GC:'+(dict[x]||x),detectedSourceLanguage:'en'}))}}))},20),listModels:()=>setTimeout(()=>ev('models',window.HAVE||[]))},
+      if(s==='deepl')rx(i,200,JSON.stringify({translations:d.text.map(x=>({text:'DL:'+(dict[x]||x),detected_source_language:'EN'}))}));else rx(i,200,JSON.stringify({data:{translations:d.q.map(x=>({translatedText:'GC:'+(dict[x]||x),detectedSourceLanguage:'en'}))}}))},20),edition:()=>window.LITE_?'lite':'full',ram:()=>window.RAM||16000,listModels:()=>setTimeout(()=>ev('models',window.HAVE||[]))},
     {get:(o,k)=>(...a)=>{if(k!=='http')log.push([k,...a]);return o[k]?.(...a)}});
 };
 const b=await chromium.launch();
@@ -318,7 +318,7 @@ assert.equal((await log(p,'getModel')).at(-1)[1],'asr');await p.evaluate(()=>ev(
 await p.evaluate(()=>{HAVE=['asr/model.int8.onnx','asr/tokens.txt'];ev('model',{id:'asr',state:'done',pct:100});ev('models',HAVE)});
 await p.screenshot({path:'build/28-cap.png'});await p.locator('#floatActs button',{hasText:'手機播放'}).click();await wait(60);assert.deepEqual((await log(p,'startOverlay')).at(-1),['startOverlay','caption']);
 await p.locator('#floatActs button',{hasText:'麥克風'}).click();await wait(60);assert.deepEqual((await log(p,'startOverlay')).at(-1),['startOverlay','mic']);
-await pick(p,'from','fr');assert.match(await p.textContent('#floatModel'),/法文請用麥克風/);await p.evaluate(()=>back());
+await pick(p,'from','fr');assert.match(await p.textContent('#floatActs'),/下載多語言模型（879 MB），才聽得懂法文/);await pick(p,'from','uk');assert.match(await p.textContent('#floatModel'),/還聽不懂烏克蘭文，請用麥克風/);await p.evaluate(()=>back());
 await p.click('#openSet');await wait(200);
 await p.screenshot({path:'build/61-blocks.png'});assert.equal(await p.locator('#blocks button').count(),12);assert.ok(await p.evaluate(()=>$('blocks').scrollHeight<=$('blocks').clientHeight+1),'手機上 12 格要一頁看完');await sec(p,'offline');
 const off=p.locator('#offs .off',{hasText:'日文'});assert.match(await off.textContent(),/209 MB（含中文）/);await off.locator('button').click();
@@ -359,28 +359,28 @@ assert.equal((await log(p,'speak')).length,1,'自動朗讀漏掉了');assert.equ
 
 // 21. 離線模型不中斷聽：不再每句重開；朗讀時暫停；對調重開；壞掉改用手機辨識
 await p.evaluate(()=>{HAVE=['asr/model.int8.onnx','asr/tokens.txt'];ev('models',HAVE);S.auto=false;LOG.length=0});
-await p.click('#start');await wait(80);assert.deepEqual((await log(p,'hearMic')).at(-1),['hearMic','en']);assert.equal((await log(p,'listen')).length,0);
+await p.click('#start');await wait(80);assert.deepEqual((await log(p,'hearMic')).at(-1),['hearMic','asr/en']);assert.equal((await log(p,'listen')).length,0);
 assert.match(await p.textContent('#live'),/正在準備/);await p.evaluate(()=>ev('cueState','on'));assert.match(await p.textContent('#live'),/請說話/);
 await p.evaluate(()=>{ev('cue',{s:'Good morning everyone',last:false,lang:'en'})});await wait(200);
 await p.evaluate(()=>{ev('cue',{s:'Good morning everyone, welcome to the tour.',last:true,lang:'en'});ev('cue',{s:'Where is the station?',last:true,lang:'en'})});await wait(300);
 assert.equal(await p.locator('#live article').count(),2);assert.equal(await p.locator('#live .t').last().textContent(),'車站在哪裡？');assert.equal((await log(p,'hearMic')).length,1);
 await p.locator('#live article button').first().click();await wait(50);assert.deepEqual((await log(p,'hearPause')).at(-1),['hearPause',true]);
 await p.evaluate(()=>ev('spoken',null));await wait(250);assert.deepEqual((await log(p,'hearPause')).at(-1),['hearPause',false]);
-await p.click('#swap');await wait(500);assert.deepEqual((await log(p,'hearMic')).at(-1),['hearMic','zh']);
+await p.click('#swap');await wait(500);assert.deepEqual((await log(p,'hearMic')).at(-1),['hearMic','asr/zh']);
 await p.evaluate(()=>ev('cue',{s:'请问附近有便利店吗',last:true,lang:'zh'}));await wait(200);assert.equal(await p.locator('#live .s').last().textContent(),'請問附近有便利店嗎','要轉成繁體');
 await p.evaluate(()=>ev('cueErr','x'));await wait(100);assert.equal((await log(p,'listen')).at(-1)[1],'zh-TW');
 await p.click('#stop');await p.evaluate(()=>back());
 
 // 22. 對話免按：自動分辨誰在說
 await p.evaluate(()=>{S.talk={from:'zh-TW',to:'ja'};LOG.length=0});await p.click('#openTalk');await p.click('#free');await wait(300);
-assert.deepEqual((await log(p,'hearMic')).at(-1),['hearMic','auto']);await p.evaluate(()=>ev('cueState','on'));
+assert.deepEqual((await log(p,'hearMic')).at(-1),['hearMic','asr/auto']);await p.evaluate(()=>ev('cueState','on'));
 await p.evaluate(()=>ev('cue',{s:'请问附近有便利商店吗？',last:true,lang:'zh'}));await wait(250);
 assert.equal(await p.textContent('#sideA .t'),'請問附近有便利商店嗎？');assert.equal(await p.textContent('#sideB .t'),'すみません、この近くにコンビニはありますか？');
 assert.deepEqual((await log(p,'hearPause')).at(-1),['hearPause',true]);await p.evaluate(()=>ev('spoken',null));assert.deepEqual((await log(p,'hearPause')).at(-1),['hearPause',false]);
 await p.evaluate(()=>ev('cue',{s:'営業中',last:true,lang:'ja'}));await wait(250);assert.equal(await p.textContent('#sideA .t'),'營業中');
 await p.evaluate(()=>ev('cue',{s:'Yeah.',last:true,lang:'en'}));await wait(100);assert.equal(await p.textContent('#sideA .t'),'營業中','不是這兩種語言要忽略');
-await p.screenshot({path:'build/40-free.png'});await p.click('#free');assert.equal((await log(p,'hearStop')).length,1);
-await p.evaluate(()=>{S.talk.to='fr'});await p.click('#free');await wait(50);assert.match(await p.textContent('#toast'),/法文/);await p.evaluate(()=>back());
+await p.screenshot({path:'build/40-free.png'});await p.click('#free');assert.equal((await log(p,'hearDrop')).length,1);
+await p.evaluate(()=>{S.talk.to='fr'});await p.click('#free');await wait(50);assert.match(await p.textContent('#toast'),/下載多語言模型，才聽得懂法文/);assert.equal(await p.isVisible('#earsRow'),true);await p.evaluate(()=>{while(view!=='text')back()});
 
 // 23. 固定譯名：先換再翻、翻回來反過來用、英文只認整個字
 await p.evaluate(()=>{G=[{s:'station',t:'車站大廳',to:'zh-TW'},{s:'奇奇828',t:'Chichi828',to:'en'}]});
@@ -461,8 +461,8 @@ await p.evaluate(()=>ev('shot'));await p.waitForFunction(()=>P.blocks.length,nul
 assert.equal(await p.isHidden('#msg'),true);await p.screenshot({path:'build/32-ov-screen.png'});
 await p.click('#flip');assert.equal(await p.textContent('#flip'),'看譯文');await p.click('#close');assert.equal((await log(p,'close')).length,1);assert.deepEqual(p.errors,[]);
 // 內部聲音字幕：邊講邊翻、講完換句、存紀錄、簡體轉繁體
-p=await open('light',190,'overlay.html#caption');await wait(300);
-assert.deepEqual((await log(p,'hear')).at(-1),['hear','en']);
+p=await open('light',190,'overlay.html#caption',"window.HAVE=['asr/model.int8.onnx','asr/tokens.txt']");await wait(300);
+assert.deepEqual((await log(p,'hear')).at(-1),['hear','asr/en']);
 await p.evaluate(()=>{ev('cueState','on');ev('cue',{s:'Good morning everyone',last:false})});await wait(200);assert.equal(await p.textContent('#cap .t'),'大家早安');
 await p.evaluate(()=>ev('cue',{s:'Good morning everyone, welcome to the tour.',last:true}));await wait(300);
 await p.evaluate(()=>ev('cue',{s:'Where is the station?',last:true}));await wait(300);
@@ -574,13 +574,13 @@ await p.locator('#ready > .act').click();await wait(900);assert.match(await txt(
 const NOPACK="window.ASR={error:14}";
 p=await open('light',800,'index.html',NOPACK);await p.evaluate(()=>{HAVE=['asr/model.int8.onnx','asr/tokens.txt'];ev('models',HAVE);ev('asr',ASR)});await pick(p,'from','ja');await pick(p,'to','zh-TW');
 await p.click('#voice');await wait(60);assert.equal((await log(p,'listen')).at(-1)[1],'ja-JP');await p.evaluate(()=>ev('err',12));await wait(60);
-assert.deepEqual((await log(p,'hearMic')).at(-1),['hearMic','ja']);assert.equal(await p.getAttribute('#q','placeholder'),'正在準備…');await p.evaluate(()=>{ev('cueState','load');ev('cueState','on')});assert.equal(await p.getAttribute('#q','placeholder'),'請說 日文…');
+assert.deepEqual((await log(p,'hearMic')).at(-1),['hearMic','asr/ja']);assert.equal(await p.getAttribute('#q','placeholder'),'正在準備…');await p.evaluate(()=>{ev('cueState','load');ev('cueState','on')});assert.equal(await p.getAttribute('#q','placeholder'),'請說 日文…');
 await p.evaluate(()=>{ev('level',.5);ev('cue',{s:'駅は',last:false})});assert.equal(await p.inputValue('#q'),'駅は');await p.evaluate(()=>ev('cue',{s:'本日のおすすめ',last:true}));await wait(300);
-assert.equal(await txt(p,'#t'),'今日推薦');assert.equal(await p.evaluate(()=>V.on||E.on),false);assert.equal((await log(p,'hearStop')).length,1);assert.deepEqual((await log(p,'speak')).at(-1).slice(1,3),['今日推薦','zh-TW']);
+assert.equal(await txt(p,'#t'),'今日推薦');assert.equal(await p.evaluate(()=>V.on||E.on),false);assert.equal((await log(p,'hearDrop')).length,1);assert.deepEqual((await log(p,'speak')).at(-1).slice(1,3),['今日推薦','zh-TW']);
 let ln=(await log(p,'listen')).length;await p.click('#voice');await wait(60);assert.equal((await log(p,'listen')).length,ln,'剛失敗過就直接用模型');assert.equal((await log(p,'hearMic')).length,2);await p.click('#voice');assert.equal(await p.evaluate(()=>E.on),false,'按停止要真的停');
 await p.click('#voice');await wait(60);await p.evaluate(()=>ev('cueErr','壞了'));assert.match(await txt(p,'#toast'),/離線語音停止了/);assert.equal(await p.evaluate(()=>V.on||E.on),false);
 await p.click('#voice');await wait(60);assert.equal((await log(p,'listen')).length,ln+1,'模型壞了要回到手機的辨識');await p.evaluate(()=>{ev('partial','本日の');ev('err',2)});await wait(300);assert.equal(await p.evaluate(()=>E.on),false,'聽到一半斷線照原本的收尾');await p.evaluate(()=>stopAll());
-await p.click('#openTalk');await p.evaluate(()=>{E.until=0;S.talk.from='zh-TW';S.talk.to='ja'});await p.locator('#sideB .mic').click();await wait(60);await p.evaluate(()=>ev('err',13));await wait(60);assert.deepEqual((await log(p,'hearMic')).at(-1),['hearMic','ja']);
+await p.click('#openTalk');await p.evaluate(()=>{E.until=0;S.talk.from='zh-TW';S.talk.to='ja'});await p.locator('#sideB .mic').click();await wait(60);await p.evaluate(()=>ev('err',13));await wait(60);assert.deepEqual((await log(p,'hearMic')).at(-1),['hearMic','asr/ja']);
 await p.evaluate(()=>{ev('cueState','on');ev('cue',{s:'これは1,200円です',last:true,lang:'ja'})});await wait(400);assert.equal(await txt(p,'#sideB .t'),'これは1,200円です');assert.match(await txt(p,'#sideA .money'),/NT\$245/);assert.equal(await p.evaluate(()=>K.on===null&&!E.on),true);
 // 不支援的語言照舊；沒下載模型時帶去下載；設定裡寫清楚
 await p.evaluate(()=>{back();E.until=0});await pick(p,'from','th');await p.click('#voice');await wait(60);await p.evaluate(()=>ev('err',2));await wait(60);assert.equal(await p.evaluate(()=>E.on),false);await p.evaluate(()=>stopAll());
@@ -634,7 +634,7 @@ await p.evaluate(()=>{back();NET='nogoogle'});await typeIn(p,'Good morning every
 
 // 語音翻譯自動分辨語言：聽到日文翻中文、聽到中文翻日文，只問一次；模型壞了回到原本的方式
 p=await open();await p.evaluate(()=>{HAVE=['asr/model.int8.onnx','asr/tokens.txt'];ev('models',HAVE);S.recent=['ja'];S.text={from:'auto',to:'zh-TW'};drawLangs()});
-await p.click('#voice');await wait(80);assert.deepEqual((await log(p,'hearMic')).at(-1),['hearMic','auto']);assert.equal((await log(p,'listen')).length,0);await p.evaluate(()=>ev('cueState','on'));assert.match(await p.getAttribute('#q','placeholder'),/自動分辨語言/);
+await p.click('#voice');await wait(80);assert.deepEqual((await log(p,'hearMic')).at(-1),['hearMic','asr/auto']);assert.equal((await log(p,'listen')).length,0);await p.evaluate(()=>ev('cueState','on'));assert.match(await p.getAttribute('#q','placeholder'),/自動分辨語言/);
 await p.evaluate(()=>ev('cue',{s:'本日のおすすめ',last:true,lang:'ja'}));await wait(300);assert.equal(await txt(p,'#t'),'今日推薦');assert.equal(await txt(p,'#from'),'偵測：日文');assert.deepEqual((await log(p,'speak')).at(-1).slice(1,3),['今日推薦','zh-TW']);
 let gn=(await log(p,'google')).length;await p.click('#voice');await wait(80);await p.evaluate(()=>{ev('cueState','on');ev('cue',{s:'請問附近有便利商店嗎？',last:true,lang:'zh'})});await wait(300);assert.match(await txt(p,'#t'),/コンビニ/);assert.equal(await txt(p,'#to'),'日本語 日文');assert.equal((await log(p,'speak')).at(-1)[2],'ja-JP');assert.equal((await log(p,'google')).length,gn+1);
 await p.click('#voice');await wait(80);await p.evaluate(()=>ev('cueErr','x'));await p.click('#voice');await wait(80);assert.equal((await log(p,'listen')).at(-1)[1],'en-US');await p.evaluate(()=>stopAll());
@@ -679,7 +679,7 @@ await p.evaluate(()=>ev('cue',{s:'Good morning everyone',last:false,lang:'en'}))
 assert.equal(await p.locator('#live article').count(),1);assert.equal(await txt(p,'#live article .t'),'大家早安，歡迎參加這次的行程。');assert.equal(await p.evaluate(()=>H[0].items[0].t),'大家早安，歡迎參加這次的行程。','紀錄也要是完整的');
 await p.evaluate(()=>back());await p.click('#start');await wait(80);await p.click('#stop');assert.match(await txt(p,'#live'),/沒有聽到內容/);await p.evaluate(()=>ev('cue',{s:'Where is the station?',last:true,tail:true,lang:'en'}));await wait(300);assert.equal(await txt(p,'#live article .t'),'車站在哪裡？');assert.equal(await p.evaluate(()=>H[0].items.length),1);
 await p.click('#resume');await wait(80);await p.evaluate(()=>ev('cue',{s:'Good morning everyone',last:true,tail:true,lang:'en'}));await wait(200);assert.equal(await p.locator('#live article').count(),1);await p.evaluate(()=>stopAll());
-await p.evaluate(()=>ev('cue',{s:'x',last:true,tail:true,lang:'en'}));await p.evaluate(()=>ev('cue',{s:'y',last:true,tail:true,lang:'en'}));await wait(200);assert.equal(await p.locator('#live article').count(),2,'尾巴只收一次');assert.ok((await log(p,'log')).some(x=>/^連續翻譯停止，共 1 句，翻好 1 句/.test(x[1])));assert.deepEqual(p.errors,[]);
+await p.evaluate(()=>{ev('cue',{s:'x',last:true,tail:true,lang:'en'});ev('cueState','end');ev('cue',{s:'y',last:true,tail:true,lang:'en'})});await wait(200);assert.equal(await p.locator('#live article').count(),2,'辨識完就不再收');assert.ok((await log(p,'log')).some(x=>/^連續翻譯停止，共 1 句，翻好 1 句/.test(x[1])));assert.deepEqual(p.errors,[]);
 
 // 點餐單：價錢配對（右邊、下面、同一行、只有數字、含稅、兩欄）、加總、放大給店員看
 p=await open();await p.evaluate(()=>loadRate());
@@ -706,7 +706,7 @@ for(const w of [393,340]){await p.setViewportSize({width:w,height:750});await p.
 
 // 手機的語音辨識一直沒有字：4 秒後換離線模型；模型聽得到，之後直接用；有字或已經停止就不換
 p=await open();await p.evaluate(()=>{S.text={from:'en',to:'zh-TW'};drawLangs();HAVE=['asr/model.int8.onnx','asr/tokens.txt'];ev('models',HAVE)});
-await p.click('#voice');await wait(3000);assert.equal((await log(p,'hearMic')).length,0);await wait(1300);assert.deepEqual((await log(p,'hearMic')).at(-1),['hearMic','en']);await p.evaluate(()=>{ev('cueState','on');ev('cue',{s:'Where is the station?',last:true,lang:'en'})});await wait(200);assert.equal(await txt(p,'#t'),'車站在哪裡？');
+await p.click('#voice');await wait(3000);assert.equal((await log(p,'hearMic')).length,0);await wait(1300);assert.deepEqual((await log(p,'hearMic')).at(-1),['hearMic','asr/en']);await p.evaluate(()=>{ev('cueState','on');ev('cue',{s:'Where is the station?',last:true,lang:'en'})});await wait(200);assert.equal(await txt(p,'#t'),'車站在哪裡？');
 let heardN=(await log(p,'listen')).length;await p.click('#voice');await wait(80);assert.equal((await log(p,'hearMic')).length,2);assert.equal((await log(p,'listen')).length,heardN,'聽得到就直接用模型');await p.click('#voice');
 await p.evaluate(()=>{E.deaf=0});await p.click('#voice');await wait(80);await p.evaluate(()=>ev('partial','Good morning'));await wait(4300);assert.equal((await log(p,'hearMic')).length,2,'已經有字就不換');await p.evaluate(()=>stopVoice());
 await p.click('#voice');await wait(80);await p.click('#voice');await wait(4300);assert.equal((await log(p,'hearMic')).length,2,'已經停止就不換');assert.deepEqual(p.errors,[]);
@@ -792,6 +792,49 @@ await p.evaluate(()=>{S.engine='gemini';LOG.length=0});await p.click('#voice');a
 p=await open();const bg=()=>p.evaluate(()=>getComputedStyle(document.body).backgroundColor),day=await bg();await p.evaluate(()=>ev('night',1));assert.notEqual(await bg(),day);await p.evaluate(()=>ev('night',0));assert.equal(await bg(),day);await p.evaluate(()=>{S.mode='light';ev('night',1)});assert.equal(await bg(),day);
 // 少見的：備援翻譯切到表情符號、不認得的語言代碼
 await p.evaluate(()=>{NET='nogoogle'});assert.ok((await p.evaluate(async()=>(await translate('a'.repeat(149)+'😀 hello','en','zh-TW')).t)).includes('😀'));await p.evaluate(()=>ev('noTts','he'));assert.match(await txt(p,'#toast'),/朗讀語音/);assert.deepEqual(p.errors,[]);
+
+// 兩個離線語音模型：每種語言用哪一個、選擇、免按、字幕、下載
+const FAST=['asr/model.int8.onnx','asr/tokens.txt'],MANY=['conv_frontend.onnx','encoder.int8.onnx','decoder.int8.onnx','vocab.json','merges.txt','tokenizer_config.json'].map(f=>'asr-big/'+f),own=(...a)=>p.evaluate(h=>{HAVE=h;ev('models',h)},a.flat());
+p=await open();const which=()=>p.evaluate(()=>['zh-TW','yue','ja','th','fr','uk','auto'].map(earFor).join(' '));
+assert.equal(await which(),'      ');await own(FAST);assert.equal(await which(),'asr/zh asr/yue asr/ja    asr/auto');await own(MANY.slice(1));assert.equal(await which(),'      ','少一個檔案就不能用');
+await own(MANY);assert.equal(await which(),'big/Chinese big/Cantonese big/Japanese big/Thai big/French  big/');await own(FAST,MANY);assert.equal(await which(),'asr/zh asr/yue asr/ja big/Thai big/French  big/');
+await p.click('#openSet');await wait(150);assert.match(await txt(p,'#blocks [data-b="ears"]'),/已下載 2 個/);await sec(p,'ears');assert.equal(await p.isVisible('#earsPick'),true);await p.screenshot({path:'build/120-ears.png'});
+await p.locator('#earsPick button',{hasText:'多語言'}).click();assert.equal(await which(),'big/Chinese big/Cantonese big/Japanese big/Thai big/French  big/');assert.equal(await p.evaluate(()=>JSON.parse(localStorage.set).fine),true);assert.equal(await p.locator('#earsPick [aria-checked=true]').textContent(),'多語言模型');
+await p.click('#earsMore summary');assert.match(await txt(p,'#earsMore'),/泰文.*比較容易聽錯/);await p.screenshot({path:'build/121-ears-more.png'});
+await own(FAST);assert.equal(await p.isVisible('#earsPick'),false);await p.locator('#earsRow .off',{hasText:'多語言'}).locator('button').click();assert.deepEqual((await log(p,'getModel')).at(-1),['getModel','asr-big','[]']);await p.evaluate(()=>ev('model',{id:'asr-big',state:'progress',pct:7}));assert.match(await txt(p,'#earsRow'),/下載中 7%/);await p.evaluate(()=>{D.dl={};S.fine=false});
+// 連續翻譯聽泰文；大模型的中文簡繁混著出也要轉成繁體，空格拿掉；太慢只提醒
+await own(FAST,MANY);await p.evaluate(()=>{while(view!=='text')back();S.live={from:'th',to:'zh-TW'}});await p.click('#start');await wait(80);assert.deepEqual((await log(p,'hearMic')).at(-1),['hearMic','big/Thai']);await p.evaluate(()=>ev('cueState','slow'));assert.match(await txt(p,'#toast'),/太慢/);assert.equal(await p.evaluate(()=>L.on),true);
+await p.evaluate(()=>{ev('cueState','on');ev('cue',{s:'ไปไหน',last:true,lang:''})});await wait(150);await p.click('#stop');for(const s of ['ก','ข'])await p.evaluate(s=>ev('cue',{s,last:true,tail:true,lang:''}),s);await p.evaluate(()=>ev('cueState','end'));await wait(150);assert.deepEqual(await p.locator('#live .s').allTextContents(),['ไปไหน','ก','ข'],'停止後還有兩句，都要留下來');
+await p.evaluate(()=>ev('cue',{s:'x',last:true,tail:true,lang:''}));assert.equal(await p.locator('#live .s').count(),3);
+assert.deepEqual(await p.evaluate(async()=>{await loadZh();return [hearText('請问車站 在 哪里','zh-TW'),hearText('請问車站在哪里','zh-CN'),hearText('日本 は 広い です、 Wi-Fi は OK','ja'),hearText('어디 있어요','ko'),hearText('18 歳 の 時 だっ た。 10 30 分','ja')]}),['請問車站在哪裡','请问车站在哪里','日本は広いです、 Wi-Fi は OK','어디 있어요','18歳の時だった。10 30分']);
+// 語音翻譯自動分辨：大模型不會說是哪種語言，看文字；英文字母的交給翻譯服務判斷
+await p.evaluate(()=>{back();S.text={from:'auto',to:'zh-TW'};S.recent=['ja'];drawLangs()});await p.click('#voice');await wait(80);assert.deepEqual((await log(p,'hearMic')).at(-1),['hearMic','big/']);await p.evaluate(()=>{ev('cueState','on');ev('cue',{s:'本日のおすすめ',last:true,lang:''})});await wait(300);assert.equal(await txt(p,'#from'),'偵測：日文');
+await p.click('#voice');await wait(80);await p.evaluate(()=>{ev('cueState','on');ev('cue',{s:'Where is the station?',last:true,lang:''})});await wait(400);assert.equal(await txt(p,'#t'),'車站在哪裡？');assert.equal(await txt(p,'#from'),'偵測：英文');
+await p.click('#voice');await wait(80);await p.evaluate(()=>{ev('cueState','on');ev('cue',{s:'请問附近有便利商店嗎？',last:true,lang:''})});await wait(400);assert.match(await txt(p,'#t'),/コンビニ/);
+// 免按：兩邊都有快速模型就用快速的；有一邊沒有就用多語言，看是哪種文字；字母一樣的分不出來
+await p.evaluate(()=>{S.talk={from:'zh-TW',to:'ja'}});await p.click('#openTalk');await p.click('#free');await wait(100);assert.deepEqual((await log(p,'hearMic')).at(-1),['hearMic','asr/auto']);await p.click('#free');
+await p.evaluate(()=>{S.talk.to='th'});await p.click('#free');await wait(100);assert.deepEqual((await log(p,'hearMic')).at(-1),['hearMic','big/']);await p.evaluate(()=>{ev('cueState','on');ev('cue',{s:'ห้องน้ำอยู่ที่ไหน',last:true,lang:''})});await wait(200);assert.equal(await txt(p,'#sideB .t'),'ห้องน้ำอยู่ที่ไหน');
+await p.evaluate(()=>{ev('spoken',null);ev('cue',{s:'请问附近有便利商店吗？',last:true,lang:''})});await wait(200);assert.equal(await txt(p,'#sideA .t'),'請問附近有便利商店嗎？');await p.click('#free');
+await p.evaluate(()=>{S.talk={from:'zh-TW',to:'vi'}});await p.click('#free');await wait(100);await p.evaluate(()=>{ev('cueState','on');ev('cue',{s:'Nhà vệ sinh ở đâu?',last:true,lang:''})});await wait(200);assert.equal(await txt(p,'#sideB .t'),'Nhà vệ sinh ở đâu?');await p.click('#free');
+await p.evaluate(()=>{S.talk={from:'en',to:'fr'}});await p.click('#free');await wait(50);assert.match(await txt(p,'#toast'),/一樣的字母/);await p.evaluate(()=>{S.talk={from:'zh-TW',to:'uk'}});await p.click('#free');await wait(50);assert.match(await txt(p,'#toast'),/還聽不懂烏克蘭文/);assert.deepEqual(p.errors,[]);
+// 記憶體小的手機要先說；出國前準備寫清楚要哪個模型
+p=await open('light',800,'index.html','window.RAM=5700');await p.click('#openSet');await sec(p,'ears');assert.match(await txt(p,'#earsRow'),/只有 6 GB，很可能跑不動/);await p.evaluate(()=>{S.ready='th';openSet('offline')});await wait(150);assert.match(await txt(p,'#ready'),/要多語言模型（879 MB）/);await p.locator('#ready > .act').click();await wait(100);assert.ok(!(await log(p,'getModel')).some(x=>x[1].startsWith('asr')),'879 MB 的不能順便下載');await own(MANY);assert.match(await txt(p,'#ready'),/已下載，但比較常聽錯/);assert.deepEqual(p.errors,[]);
+// 字幕：知道手機裡有哪個模型之後才開始聽，只開始一次
+p=await open('light',190,'overlay.html#caption',"window.HAVE="+JSON.stringify(MANY)+";localStorage.setItem('set',JSON.stringify({live:{from:'fr',to:'zh-TW'}}))");await wait(300);await p.evaluate(()=>ev('models',HAVE));await wait(60);assert.deepEqual(await log(p,'hear'),[['hear','big/French']]);await p.evaluate(()=>ev('cueState','slow'));assert.match(await txt(p,'#cap'),/太慢/);assert.deepEqual(p.errors,[]);
+// 更新：兩個版本各抓各的檔案，順序不影響；可以換成另一個版本
+const ASSETS=v=>[{name:`LiveTranslate-lite-chi828-v${v}.apk`,browser_download_url:'https://x/lite.apk'},{name:`LiveTranslate-chi828-v${v}.apk`,browser_download_url:'https://x/full.apk'}],got2=()=>log(p,'update').then(l=>l.at(-1)?.[1]);
+p=await open();await p.evaluate(a=>{REL={tag_name:'v9.0.0',assets:a}},ASSETS('9.0.0'));await p.click('#openSet');await sec(p,'about');await p.evaluate(()=>checkUpdate(true));await wait(60);await p.locator('#about button',{hasText:'更新到'}).click();assert.equal(await got2(),'https://x/full.apk');
+await sec(p,'ears');await p.locator('#edition button').click();await wait(100);assert.equal(await got2(),'https://x/lite.apk');
+// 還沒有另一個版本、GitHub 上的比較舊（不能降版），都要說清楚
+for(const [tag,a] of [['v9.0.0',ASSETS('9.0.0').slice(1)],['v1.0.0',ASSETS('1.0.0')]]){await p.evaluate(([t,a])=>{REL={tag_name:t,assets:a};U.other='';LOG.length=0},[tag,a]);await p.locator('#edition button').click();await wait(100);assert.equal(await got2(),undefined);assert.match(await txt(p,'#toast'),/還沒有另一個版本/)}
+// 精簡版：看不到用不了的功能，其他照常
+p=await open('light',800,'index.html','window.LITE_=1');await own(FAST,MANY);assert.equal(await which(),'      ','手機裡留著舊的模型也不能用');assert.deepEqual(await p.evaluate(()=>[LITE,Have.asr,Have.big]),[true,false,false]);
+await p.click('#openTalk');assert.equal(await p.isVisible('#free'),false);await p.screenshot({path:'build/122-lite-talk.png'});await p.evaluate(()=>back());await p.click('#openCap');assert.match(await txt(p,'#floatModel'),/精簡版只能用麥克風聽/);assert.equal(await p.locator('#floatActs button').count(),1);await p.screenshot({path:'build/123-lite-cap.png'});await p.evaluate(()=>back());
+await p.click('#openSet');await wait(150);assert.match(await txt(p,'#blocks [data-b="ears"]'),/這個版本沒有/);await sec(p,'ears');assert.equal(await p.isVisible('#useEars'),false);assert.equal(await p.isVisible('#earsMore'),false);assert.match(await txt(p,'#edition'),/換成完整版/);await p.screenshot({path:'build/124-lite-ears.png'});
+await p.locator('#earsRow button').click();assert.deepEqual((await log(p,'dropModel')).map(x=>x[1]),['asr','asr-big']);await own([]);assert.equal(await p.isVisible('#earsRow'),false);
+await p.evaluate(a=>{REL={tag_name:'v'+VERSION,assets:a}},ASSETS('x'));await p.locator('#edition button').click();await wait(100);assert.equal(await got2(),'https://x/full.apk');await p.evaluate(a=>{REL={tag_name:'v9.0.0',assets:a};U.at=0;LOG.length=0},ASSETS('9.0.0'));await sec(p,'about');assert.match(await txt(p,'#about'),/精簡版/);await p.evaluate(()=>checkUpdate(true));await wait(60);await p.locator('#about button',{hasText:'更新到'}).click();assert.equal(await got2(),'https://x/lite.apk');
+await sec(p,'check');assert.equal(await p.evaluate(()=>TESTS.some(t=>t[0]==='離線語音模型')),false);await p.evaluate(()=>{ASR={error:14};openSet('packs')});await wait(200);assert.ok(!/離線語音模型/.test(await txt(p,'#packs')),'精簡版不能叫人去下載');await p.evaluate(()=>openSet('offline'));await wait(100);assert.ok(!/免按/.test(await txt(p,'#ready')));
+await p.evaluate(()=>{while(view!=='text')back();S.live={from:'ja',to:'zh-TW'}});await p.click('#start');await wait(100);assert.equal((await log(p,'hearMic')).length,0);assert.equal((await log(p,'listen')).at(-1)[1],'ja-JP');await p.evaluate(()=>stopAll());assert.deepEqual(p.errors,[]);
 
 // 螢幕翻譯：點一句看原文、唸、複製；點空白處和看原圖都會收起來
 p=await open('light',800,'overlay.html#screen');await wait(500);await p.evaluate(()=>ev('shot'));await p.waitForFunction(()=>P.blocks.length,null,{timeout:60000});await wait(100);

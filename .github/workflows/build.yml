@@ -42,6 +42,7 @@ jobs:
           VER=$(sed -n 's/.*versionName="\([^"]*\)".*/\1/p' AndroidManifest.xml)
           echo "VER=$VER" >> "$GITHUB_ENV"
           echo "APK=build/LiveTranslate-chi828-v$VER.apk" >> "$GITHUB_ENV"
+          echo "LITE=build/LiveTranslate-lite-chi828-v$VER.apk" >> "$GITHUB_ENV"
           DONE=false; if gh release view "v$VER" >/dev/null 2>&1; then DONE=true; fi
           RELEASE=$ASKED; if [ "$AUTO" = true ] && [ $DONE = false ]; then RELEASE=true; fi
           echo "RELEASE=$RELEASE" >> "$GITHUB_ENV"
@@ -85,17 +86,24 @@ jobs:
       - name: 核對簽章
         if: env.SIGNED == 'true'
         run: |
-          apksigner verify --print-certs "$APK" | grep -q "SHA-256 digest: $CERT" || { echo "::error::簽章不是原本那把金鑰，已安裝的手機會無法更新，停止"; exit 1; }
-          sha256sum "$APK"
+          for F in "$APK" "$LITE"; do
+            apksigner verify --print-certs "$F" | grep -q "SHA-256 digest: $CERT" || { echo "::error::$F 的簽章不是原本那把金鑰，已安裝的手機會無法更新，停止"; exit 1; }
+          done
+          sha256sum "$APK" "$LITE"
 
       - uses: actions/upload-artifact@v6
         if: env.SIGNED == 'true'
         with:
           name: LiveTranslate-APK
-          path: ${{ env.APK }}
+          path: |
+            ${{ env.APK }}
+            ${{ env.LITE }}
 
       - name: 建立 Release
         if: env.RELEASE == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v$VER" "$APK" --target "$GITHUB_SHA" --title "即時翻譯-奇奇828 v$VER" --notes-file RELEASE.md --latest
+        # 完整版先上傳：1.0.7 以前的 App 更新時拿清單裡第一個 .apk
+        run: |
+          gh release create "v$VER" "$APK" --target "$GITHUB_SHA" --title "即時翻譯-奇奇828 v$VER" --notes-file RELEASE.md --latest
+          gh release upload "v$VER" "$LITE"

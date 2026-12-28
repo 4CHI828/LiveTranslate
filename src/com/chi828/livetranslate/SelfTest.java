@@ -5,9 +5,6 @@ import android.media.AudioRecord;
 import android.media.MediaRecorder;
 import android.provider.Settings;
 
-import com.k2fsa.sherpa.onnx.OfflineRecognizer;
-import com.k2fsa.sherpa.onnx.OfflineRecognizerResult;
-import com.k2fsa.sherpa.onnx.OfflineStream;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -15,6 +12,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.Locale;
 
 /** 「一鍵測試」裡要用到手機功能的部分。正常就回傳說明，有問題就丟出例外，訊息直接給使用者看。 */
 class SelfTest {
@@ -86,28 +84,22 @@ class SelfTest {
     }
 
     private static String hear(Core core) throws Exception {
-        if (Models.asr(core) == null) throw new Skip("還沒下載，到「離線語音模型」下載");
+        boolean small = Models.asr(core, Models.ASR) != null, big = Models.asr(core, Models.BIG) != null;
+        if (!small && !big) throw new Skip("還沒下載，到「離線語音模型」下載");
         File f = wav(core);
         if (!f.exists()) throw new Skip("朗讀沒有成功，沒有聲音可以測");
         int[] rate = new int[1];
         float[] s = samples(Core.bytes(new FileInputStream(f)), rate);
         f.delete();
-        OfflineRecognizer asr = Cue.model(core, "auto");
-        try {
-            OfflineStream st = asr.createStream();
-            try {
-                st.acceptWaveform(s, rate[0]);
-                asr.decode(st);
-                OfflineRecognizerResult r = asr.getResult(st);
-                String t = r.getText().trim();
-                if (!t.contains("今天") && !t.contains("天气") && !t.contains("车站")) throw new IllegalStateException("聽錯了：" + (t.isEmpty() ? "沒有聽到字" : t));
-                return "聽得正確";
-            } finally {
-                st.release();
-            }
-        } finally {
-            asr.release();
-        }
+        return (small ? "快速模型" + hear(core, "asr/auto", s, rate[0]) : "") + (small && big ? "；" : "") + (big ? "多語言模型" + hear(core, "big/Chinese", s, rate[0]) : "");
+    }
+
+    /** 每個模型各聽一次，把載入和辨識花的時間也寫出來，才知道這支手機跑得動嗎。 */
+    private static String hear(Core core, String language, float[] s, int rate) {
+        long[] took = new long[2];
+        String t = Cue.once(core, language, s, rate, took);
+        if (!t.matches("(?s).*(今天|天[气氣]|[车車]站).*")) throw new IllegalStateException((language.startsWith("big") ? "多語言模型" : "快速模型") + "聽錯了：" + (t.isEmpty() ? "沒有聽到字" : t));
+        return String.format(Locale.US, "聽得正確（載入 %.1f 秒，%.1f 秒的聲音辨識 %.1f 秒）", took[0] / 1000f, s.length / (float) rate, took[1] / 1000f);
     }
 
     /** 讀 16 位元的 WAV，多聲道只取第一軌。 */

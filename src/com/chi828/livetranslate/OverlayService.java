@@ -84,7 +84,7 @@ public class OverlayService extends Service {
                     }
                 }, handler);
             }
-            core = new Core(new ContextThemeWrapper(this, getResources().getIdentifier("App", "style", getPackageName())), "overlay.html#" + mode);
+            core = new Core(new ContextThemeWrapper(this, getResources().getIdentifier("App", "style", getPackageName())), "overlay.html#" + mode, new Runnable() { @Override public void run() { stopSelf(); } });
             core.keepSound = true;
             core.web.addJavascriptInterface(new Page(), "Ov");
             if (mode.equals("screen")) showBubble();

@@ -8,20 +8,26 @@ Android 翻譯 App（Android 8 以上，64 位元手機），支援 114 種語�
 
 ## 下載
 
-到 [Releases](https://github.com/4CHI828/LiveTranslate/releases/latest) 下載 `LiveTranslate-chi828-v版本號.apk`，在手機上打開安裝。第一次要允許瀏覽器「安裝未知應用程式」。之後有新版，App 首頁會出現紅色的「更新」。
+到 [Releases](https://github.com/4CHI828/LiveTranslate/releases/latest) 下載，在手機上打開安裝：
+
+- `LiveTranslate-chi828-v版本號.apk`：完整版，一般裝這個。
+- `LiveTranslate-lite-chi828-v版本號.apk`：精簡版，安裝檔少約 12 MB，沒有離線語音模型、免按對話和「手機播放的聲音」字幕。
+
+兩個版本可以互相覆蓋安裝，資料會留著，也可以在「設定 → 離線語音模型」裡更換。第一次要允許瀏覽器「安裝未知應用程式」。之後有新版，App 首頁會出現紅色的「更新」。
 
 ## 功能
 
 **翻譯**
 
 - **文字翻譯**：邊打邊翻，日文、韓文、泰文等會附拼音。
-- **語音翻譯**：按一下說一句，翻完自動唸出來。左邊選「自動偵測」又有離線語音模型時，中、粵、英、日、韓文不用先選語言。手機的語音辨識不能用，或 4 秒都沒聽到字時，也會改用離線語音模型。
+- **語音翻譯**：按一下說一句，翻完自動唸出來。左邊選「自動偵測」又有離線語音模型時，不用先選語言。手機的語音辨識不能用，或 4 秒都沒聽到字時，也會改用離線語音模型。
 - **連續翻譯**：麥克風一直聽，話還沒說完就先顯示譯文，說完一句自動接著聽。可以自動朗讀，也可以只看譯文。下載離線語音模型後會一直聽不中斷，每句之間不漏字。
 - **雙人對話**：畫面分兩半，上半倒過來給對面的人看，兩邊各按各的麥克風；有離線語音模型就能免按，自動分辨誰在說話。整段對話可以分享，也可以打字，或直接選常用句說給對方聽。
 - **拍照翻譯**：譯文蓋在圖上，外幣價格旁邊標出台幣。點照片可以放大，再點上面的字能看原文、朗讀、複製，或用地圖找店名和地址。認字在手機上離線處理，照片不會上傳，只留在 App 的紀錄裡（可以關掉）。
 - **點餐單**：拍菜單翻好後，勾要點的和份數，自動加總並換算台幣，再放大原文給店員看或唸出來。
 - **螢幕翻譯**：懸浮按鈕，在任何 App 上翻譯目前的畫面，點上面的字能看原文、朗讀和複製。
 - **即時字幕**：浮在影片或直播上面，翻譯手機播放的聲音或麥克風聽到的聲音。字幕框可以拖曳、調高度和字體。
+- **離線語音模型**（完整版）：快速模型聽中文、粵語、英文、日文、韓文；多語言模型聽 28 種語言，會加標點，但比較慢，使用時約需 2 GB 記憶體。
 - **離線翻譯**：下載語言後沒網路也能翻，共 28 種（其中 17 種只能「翻成」該語言）。
 - **AI 翻譯**：可以連結 ChatGPT、Claude 或 Gemini，用你自己申請的金鑰。申請步驟寫在 App 的「設定 → 翻譯服務」和[說明網頁](https://4chi828.github.io/LiveTranslate/#ai)。
 - **官方翻譯服務**：也可以填自己申請的 DeepL 或 Google Cloud 金鑰。金鑰加密存在手機裡，不會進備份檔。
@@ -55,10 +61,11 @@ Android 翻譯 App（Android 8 以上，64 位元手機），支援 114 種語�
 ## 限制
 
 - 主要用 Google 翻譯的免費網頁介面，不是官方提供給 App 的服務，可能限流或失效。連不上時先用離線翻譯，再用 MyMemory（每天約 5,000 字元）。
-- 語音由手機上的語音辨識服務處理（優先用 Google）；即時字幕聽手機聲音時用離線模型，支援中文、粵語、英文、日文、韓文，要先下載 163 MB。
+- 語音由手機上的語音辨識服務處理（優先用 Google）；即時字幕聽手機聲音時用離線語音模型，要先下載（快速模型 163 MB，多語言模型 879 MB）。
 - 有些 App 不讓別人擷取畫面或聲音（例如付費影音、銀行），螢幕翻譯和字幕就沒有作用。
 - 拍照內建中文、日文和用英文字母的語言；韓文、泰文、俄文等、希臘文、坦米爾文、泰盧固文要另外下載（8 到 13 MB）。阿拉伯文、印地文等還不支援。
-- 免按對話和不中斷聆聽只支援中文、粵語、英文、日文、韓文。
+- 免按對話和不中斷聆聽要有離線語音模型。用多語言模型免按時，靠文字分辨是誰說的，兩邊的語言要用不同的文字（例如中文和泰文可以，英文和法文不行）。
+- 多語言模型聽泰文、匈牙利文、羅馬尼亞文、希臘文、瑞典文、丹麥文、芬蘭文、馬來文、菲律賓文比較容易聽錯；記憶體 8 GB 以下的手機可能跑不動。
 - 「聽」的語音套件要 Android 13 以上；懸浮翻譯要 Android 10 以上。
 - 匯率每天更新一次，只供參考。
 
@@ -68,6 +75,8 @@ Android 翻譯 App（Android 8 以上，64 位元手機），支援 114 種語�
 sudo apt install aapt apksigner zipalign dalvik-exchange openjdk-21-jdk
 ANDROID_JAR=/路徑/android-34/android.jar ./build.sh
 ```
+
+一次做出兩個版本；`./build.sh full` 只做完整版，`./build.sh lite` 只做精簡版。兩個版本只差在 `full/Cue.java`（離線語音辨識）和 `lite/Cue.java`（空的），以及 `lib/` 的引擎。
 
 `android.jar` 在 Android SDK 的 `platforms/android-34`；設好 `ANDROID_HOME` 就不用指定。
 
@@ -93,14 +102,14 @@ ANDROID_JAR=/路徑/android-34/android.jar ./build.sh
 - `assets/core.js` 語言、翻譯、麥克風、匯率（兩個畫面共用）
 - `assets/index.html` App 主畫面，`assets/overlay.html` 懸浮視窗
 - `assets/ocr.js` 認字，`assets/offline.js` 離線翻譯，`assets/phrases.js` 常用句
-- `Core.java` 系統功能，`MainActivity.java` 主畫面，`OverlayService.java` 懸浮視窗，`Cue.java` 內部聲音辨識，`SelfTest.java` 一鍵測試，`Models.java`、`DownloadService.java` 模型下載，`Keys.java` 金鑰加密，`Log.java` 運作紀錄
+- `Core.java` 系統功能，`MainActivity.java` 主畫面，`OverlayService.java` 懸浮視窗，`full/Cue.java` 離線語音辨識（精簡版換成 `lite/Cue.java`），`SelfTest.java` 一鍵測試，`Models.java`、`DownloadService.java` 模型下載，`Keys.java` 金鑰加密，`Log.java` 運作紀錄
 
 ## 使用的第三方元件
 
 - 認字模型 PP-OCRv6 small、PP-OCRv5 mobile（Baidu PaddleOCR，經 RapidOCR 轉檔），Apache-2.0
 - onnxruntime-web 1.31.1（Microsoft），MIT
 - fxtranslate 0.5.1（離線翻譯引擎），MPL-2.0；翻譯模型 Mozilla Firefox Translations，MPL-2.0，使用時才下載
-- sherpa-onnx 2.0.4（離線語音辨識），Apache-2.0；SenseVoice 模型依 FunASR 模型授權，使用時才下載
+- sherpa-onnx 2.0.4（離線語音辨識），Apache-2.0；SenseVoice 模型依 FunASR 模型授權，Qwen3-ASR 0.6B 模型 Apache-2.0，都是使用時才下載
 - Silero VAD（人聲偵測），MIT
 - 簡繁轉換字典 OpenCC，Apache-2.0
 - Overpass 字型，SIL OFL 1.1

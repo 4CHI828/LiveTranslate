@@ -32,15 +32,35 @@ class Models {
         void on(long done, long total) throws IOException;
     }
 
-    /** 離線語音辨識（SenseVoice），跟通話錄音-奇奇828 用同一個檔案。 */
-    private static final String ASR = "asr";
-    private static final String ASR_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2";
-    private static final long ASR_SIZE = 163002883L;
-    static final Map<String, String> ASR_SHA = new HashMap<>();
+    /** 離線語音辨識的兩個模型：ASR 是快速的 SenseVoice（跟通話錄音-奇奇828 用同一個檔案），BIG 是多語言的 Qwen3-ASR 0.6B。 */
+    static final String ASR = "asr", BIG = "asr-big";
+    private static final Map<String, Ear> EARS = new HashMap<>();
 
     static {
-        ASR_SHA.put("model.int8.onnx", "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51");
-        ASR_SHA.put("tokens.txt", "f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc");
+        EARS.put(ASR, new Ear("sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17", 163002883L, 700000000L,
+                "model.int8.onnx", "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51",
+                "tokens.txt", "f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc"));
+        EARS.put(BIG, new Ear("sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25", 878702423L, 2000000000L,
+                "conv_frontend.onnx", "d22dc4423e0940e49884e903d2ea2f7e5567c14fc1aed97e4e26d6b8f208ef9e",
+                "encoder.int8.onnx", "60748d3e6744a57c9c91e1b17424a6c2990567e8adceb0783940c03ed98fa9d9",
+                "decoder.int8.onnx", "4f6885be5959ae26af3089d38ee7972c5fafbeeb1cf8d5e76eab6d8b61ca5771",
+                "vocab.json", "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910",
+                "merges.txt", "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+                "tokenizer_config.json", "4942d005604266809309cabc9f4e9cb89ce855d59b14681fdc0e1cc62ea26c4c"));
+    }
+
+    static class Ear {
+        final String url;
+        final long size, room;
+        final Map<String, String> sha = new HashMap<>();
+
+        /** size 是下載的大小，room 是下載加上解開需要的空間；files 是檔名和 SHA-256 一對一對。 */
+        Ear(String name, long size, long room, String... files) {
+            url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/" + name + ".tar.bz2";
+            this.size = size;
+            this.room = room;
+            for (int i = 0; i < files.length; i += 2) sha.put(files[i], files[i + 1]);
+        }
     }
 
     private static Models one;
@@ -84,9 +104,10 @@ class Models {
     }
 
     /** 可以用的語音模型資料夾；還沒下載就是 null。 */
-    static File asr(Context c) {
-        File d = new File(dir(c), ASR);
-        return new File(d, "model.int8.onnx").exists() && new File(d, "tokens.txt").exists() ? d : null;
+    static File asr(Context c, String id) {
+        File d = new File(dir(c), id);
+        for (String f : EARS.get(id).sha.keySet()) if (!new File(d, f).exists()) return null;
+        return d;
     }
 
     void list() {
@@ -126,7 +147,7 @@ class Models {
             public void run() {
                 try {
                     if (stopped.contains(id)) throw new IOException("已取消");
-                    if (id.equals(ASR)) installAsr();
+                    if (EARS.containsKey(id)) installAsr(id);
                     else installFiles(id, new JSONArray(files));
                     finish(id, "done", null);
                     list();
@@ -201,28 +222,29 @@ class Models {
         }
     }
 
-    private void installAsr() throws Exception {
-        if (asr(app) != null) return;
-        needSpace(700000000L);
-        File dir = new File(dir(app), ASR), arc = new File(dir, "asr.part");
-        fetch(ASR_URL, arc, ASR_SIZE, progress(ASR, "progress", 0, ASR_SIZE));
-        final Progress p = progress(ASR, "install", 0, ASR_SIZE);
+    private void installAsr(String id) throws Exception {
+        if (asr(app, id) != null) return;
+        final Ear e = EARS.get(id);
+        File dir = new File(dir(app), id), arc = new File(dir, "asr.part");
+        needSpace(e.room - arc.length()); // 下載到一半的不用再算一次
+        fetch(e.url, arc, e.size, progress(id, "progress", 0, e.size));
+        final Progress p = progress(id, "install", 0, e.size);
         InputStream counted = new FilterInputStream(new FileInputStream(arc)) {
             long read;
 
             @Override
             public int read(byte[] b, int off, int len) throws IOException {
                 int n = super.read(b, off, len);
-                if (n > 0) p.on(read += n, ASR_SIZE);
+                if (n > 0) p.on(read += n, e.size);
                 return n;
             }
         };
         try (InputStream tar = new Bzip2(counted)) {
-            untar(tar, dir);
+            untar(tar, dir, e.sha);
         } finally {
             arc.delete();
         }
-        if (asr(app) == null) throw new IOException("壓縮檔裡缺少檔案");
+        if (asr(app, id) == null) throw new IOException("壓縮檔裡缺少檔案");
     }
 
     private void needSpace(long bytes) throws IOException {
@@ -232,14 +254,14 @@ class Models {
     }
 
     /** 只取需要的檔案，核對過才改成正式檔名。 */
-    static void untar(InputStream in, File dir) throws IOException {
+    static void untar(InputStream in, File dir, Map<String, String> files) throws IOException {
         byte[] head = new byte[512];
         while (full(in, head) && head[0] != 0) {
             String name = new String(head, 0, 100, "UTF-8");
             name = name.substring(0, name.indexOf(0) < 0 ? 100 : name.indexOf(0));
             name = name.substring(name.lastIndexOf('/') + 1);
             final long size = Long.parseLong(new String(head, 124, 12, "US-ASCII").replace("\0", "").trim(), 8);
-            String want = ASR_SHA.get(name);
+            String want = files.get(name);
             File part = new File(dir, name + ".part");
             InputStream one = new Limited(in, size);
             if (want == null) sha(one, null);

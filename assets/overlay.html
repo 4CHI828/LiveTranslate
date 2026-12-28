@@ -90,7 +90,7 @@ const jobs=new WeakMap(),job=it=>{if(!jobs.has(it))jobs.set(it,{});return jobs.g
 function note(m){noteEl?.remove();noteEl=null;if(!m)return;noteEl=document.createElement('div');const p=document.createElement('p');p.className='t';p.textContent=m;noteEl.append(p);$('cap').append(noteEl)}
 function hear(text,last){
   if(text){
-    text=hearText(text,HANT?from:'');
+    text=hearText(text,MODE==='caption'?from:'');
     if(!cur){fresh();cur={s:'',t:'',from,to};note('');const d=document.createElement('div'),s=document.createElement('p'),t=document.createElement('p');s.className='s';t.className='t';d.append(s,t);job(cur).el=d;[...$('cap').children].slice(0,-1).forEach(e=>e.remove());$('cap').lastElementChild?.classList.add('old');$('cap').append(d)}
     cur.s=text;paint(cur);
   }
@@ -109,18 +109,18 @@ async function pump(it){
   w.busy=false;paint(it);
   if(!bad)w.tr===it.s?pump(it):setTimeout(()=>pump(it),200);
 }
-const HANT=MODE==='caption'&&from==='zh-TW';
+let heardOnce=false;
 const listen=ms=>{clearTimeout(timer);timer=setTimeout(()=>mic(from),ms)};
 
 function ev(type,d){
   if(type==='shot')return shot();
   if(type==='photoErr')return say('擷取畫面失敗，請再按一次');
   if(type==='asr'){A.asr=d;M.code=null;return}
-  if(type==='models')return setModels(d);
+  if(type==='models'){setModels(d);if(MODE==='caption'&&!heardOnce){heardOnce=true;(/^zh/.test(from)?loadZh().catch(()=>{}):Promise.resolve()).then(()=>Ov.hear(earFor(from)))}return} // 要先知道手機裡有哪個模型
   if(type==='size'){z=Math.max(.7,Math.min(2.4,z*(d>0?1.15:1/1.15)));save('capSize',z);return document.documentElement.style.setProperty('--z',z)}
   if(MODE==='caption'){
     if(type==='cue')hear(d.s,d.last);
-    if(type==='cueState')note({load:'正在準備…',on:'開始播放影片，字幕會出現在這裡',silent:'一直沒有聲音。這個 App 可能不讓人擷取聲音，請改用麥克風'}[d]);
+    if(type==='cueState')note({load:'正在準備…',on:'開始播放影片，字幕會出現在這裡',silent:'一直沒有聲音。這個 App 可能不讓人擷取聲音，請改用麥克風',slow:'這支手機跑多語言模型太慢，可能會漏字'}[d]);
     if(type==='cueErr')note('字幕停止了：'+d);
   }
   if(MODE==='mic'){
@@ -138,7 +138,7 @@ function ev(type,d){
 $(MODE==='screen'?'screen':'cap').hidden=false;
 N.listModels();
 if(MODE==='screen'){say('正在準備…');loadOcr().catch(()=>{});loadRate()} // 先載入，按下去才快
-if(MODE==='caption'){note('正在準備…');(HANT?loadZh().catch(()=>{}):Promise.resolve()).then(()=>Ov.hear(HEAR[from]||'auto'))}
+if(MODE==='caption')note('正在準備…');
 if(MODE==='mic'){note('正在聽 '+short(from)+'…');N.packs();listen(600)}
 </script>
 </body>

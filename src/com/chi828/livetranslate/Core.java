@@ -1,6 +1,7 @@
 package com.chi828.livetranslate;
 
 import android.Manifest;
+import android.app.ActivityManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -24,6 +25,7 @@ import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
@@ -83,7 +85,8 @@ class Core extends ContextWrapper implements RecognitionListener {
     private String checked;
     boolean keepSound; // 字幕用麥克風聽影片時，不能把影片靜音
 
-    Core(Context base, String page) {
+    /** broken：網頁的程序被系統關掉時要做的事，這個 WebView 已經不能用了。 */
+    Core(Context base, String page, final Runnable broken) {
         super(base);
         audio = (AudioManager) getSystemService(AUDIO_SERVICE);
         models = Models.get(this);
@@ -97,6 +100,14 @@ class Core extends ContextWrapper implements RecognitionListener {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, String url) {
                 return true; // 這個畫面只載入 App 自己的檔案
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+                log("畫面被系統關掉" + (d.didCrash() ? "（當掉）" : "（記憶體不足）"));
+                stopCue();
+                broken.run();
+                return true; // 不處理的話，整個 App 會跟著關閉
             }
 
             @Override
@@ -759,12 +770,25 @@ class Core extends ContextWrapper implements RecognitionListener {
             runOnUiThread(r);
         }
 
-        /** 用離線語音模型一直聽麥克風，不會每句中斷。language 可以是 auto。結果用 ev('cue', …) 回報。 */
+        /** 完整版是 full；沒有離線語音模型的精簡版是 lite。 */
+        @JavascriptInterface
+        public String edition() {
+            return Cue.EDITION;
+        }
+
+        /** 手機的記憶體，單位 MB。 */
+        @JavascriptInterface
+        public int ram() {
+            return Core.this.ram();
+        }
+
+        /** 用離線語音模型一直聽麥克風，不會每句中斷。language 是「模型/語言」，見 Cue。結果用 ev('cue', …) 回報。 */
         @JavascriptInterface
         public void hearMic(final String language) {
             ui(new Runnable() {
                 @Override
                 public void run() {
+                    if (cue != null) cue.drop = true; // 換語言重新開始，前一次剩下的不用等
                     stopCue();
                     if (hasMic(getPackageName())) (cue = new Cue(Core.this, null, language)).start();
                     else emit("err", SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS);
@@ -779,9 +803,18 @@ class Core extends ContextWrapper implements RecognitionListener {
             if (c != null) c.paused = on;
         }
 
+        /** 停止，但是已經錄到的還是會辨識完。 */
         @JavascriptInterface
         public void hearStop() {
             ui(new Runnable() { @Override public void run() { stopCue(); } });
+        }
+
+        /** 停止，剩下的不要了。 */
+        @JavascriptInterface
+        public void hearDrop() {
+            Cue c = cue;
+            if (c != null) c.drop = true;
+            hearStop();
         }
 
         /** 一鍵測試的其中一項，結果用 ev('test', …) 回報。 */
@@ -827,7 +860,7 @@ class Core extends ContextWrapper implements RecognitionListener {
         @JavascriptInterface
         public String device() {
             android.content.pm.PackageInfo w = Build.VERSION.SDK_INT >= 26 ? WebView.getCurrentWebViewPackage() : null;
-            return Build.MANUFACTURER + " " + Build.MODEL + "，Android " + Build.VERSION.RELEASE + "（" + Build.VERSION.SDK_INT + "），" + Build.DISPLAY + "，WebView " + (w == null ? "?" : w.versionName);
+            return Build.MANUFACTURER + " " + Build.MODEL + "，Android " + Build.VERSION.RELEASE + "（" + Build.VERSION.SDK_INT + "），" + Build.DISPLAY + "，WebView " + (w == null ? "?" : w.versionName) + "，記憶體 " + Math.round(Core.this.ram() / 1000f) + " GB";
         }
 
         @JavascriptInterface
@@ -865,6 +898,7 @@ class Core extends ContextWrapper implements RecognitionListener {
 
         @JavascriptInterface
         public void dropModel(String prefix) {
+            Cue.unload();
             models.delete(prefix);
         }
 
@@ -872,6 +906,12 @@ class Core extends ContextWrapper implements RecognitionListener {
         public void listModels() {
             models.list();
         }
+    }
+
+    int ram() {
+        ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo();
+        ((ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(m);
+        return (int) (m.totalMem / 1000000);
     }
 
     void stopCue() {
