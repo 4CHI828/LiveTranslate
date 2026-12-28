@@ -9,16 +9,16 @@ const Zh={ready:null,s2t:null,t2s:null};
 function loadZh(){
   return Zh.ready||=(async()=>{
     const gz=new Blob([await bytes('zh/s2t.dat')]).stream().pipeThrough(new DecompressionStream('gzip'));
-    const tables=[0,1,2].map(()=>({map:new Map(),max:1}));
+    const all=[0,1,2,3].map(()=>({map:new Map(),max:1}));
     for(const l of (await new Response(gz).text()).split('\n')){
       const [n,a,b]=l.split('\t');if(b===undefined)continue;
-      const t=tables[n];t.map.set(a,b);t.max=Math.max(t.max,a.length);
+      const t=all[n];t.map.set(a,b);t.max=Math.max(t.max,a.length);
     }
+    const tables=all.slice(0,3),back=all[3].map;
     const run=(s,t)=>{let o='';for(let i=0;i<s.length;){let n=Math.min(t.max,s.length-i),h;for(;n>0;n--)if((h=t.map.get(s.substr(i,n)))!==undefined)break;if(n>0){o+=h;i+=n}else o+=s[i++]}return o};
     Zh.s2t=s=>tables.reduce(run,s).replace(/臺/g,'台');
-    // 反過來：只需要單字，翻譯模型看得懂就好
-    const back=new Map();for(const t of [...tables].reverse())for(const [a,b] of t.map)if(a.length===1&&b.length===1&&a!==b&&!back.has(b))back.set(b,a);
-    Zh.t2s=s=>[...s].map(c=>{for(let i=0;i<3&&back.has(c);i++)c=back.get(c);return c}).join('');
+    // 繁轉簡是另一張單字表。不能把上面的反過來用：有些字會變成罕用字（吃→喫、麼→幺），翻譯模型就看不懂了
+    Zh.t2s=s=>[...s.replace(/(?<![顯顕土原編專巨名])著(?![名作者稱述])/g,'着')].map(c=>back.get(c)||c).join('');
   })();
 }
 

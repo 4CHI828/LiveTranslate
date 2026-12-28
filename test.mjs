@@ -35,7 +35,7 @@ const fake=dict=>{
     {get:(o,k)=>(...a)=>{if(k!=='http')log.push([k,...a]);return o[k]?.(...a)}});
 };
 const b=await chromium.launch();
-const MODEL_DIR=process.env.MODEL_DIR; // 離線翻譯模型（ja-en、zh-en、en-zh 三個資料夾），沒有就跳過那段測試
+const MODEL_DIR=process.env.MODEL_DIR; // 離線翻譯模型（ja-en、en-ja、zh-en、en-zh 四個資料夾），沒有就跳過那段測試
 const open=async(scheme='light',h=800,page='index.html',init='')=>{
   for(const old of b.contexts())await old.close(); // 一次只開一頁，不然記憶體會不夠
   const c=await b.newContext({viewport:{width:393,height:h},deviceScaleFactor:2,colorScheme:scheme});
@@ -654,7 +654,7 @@ await p.click('#openPhr');assert.equal(await p.isDisabled('#phrTo'),false);await
 
 // 網路慢：有離線翻譯時 2.5 秒就先用離線的，接下來 20 秒直接用；沒有離線翻譯就照樣等
 p=await open();await p.evaluate(()=>{S.text={from:'en',to:'zh-TW'};drawLangs();Offline.can=()=>!window.NOOFF;Offline.translate=async q=>({t:'離線：'+q,r:'',src:'en',local:true});NET='slow'});
-await typeIn(p,'Where is the station?',2600);assert.notEqual(await txt(p,'#t'),'離線：Where is the station?');await wait(700);assert.equal(await txt(p,'#t'),'離線：Where is the station?');assert.equal(await txt(p,'#via'),'離線翻譯');
+await typeIn(p,'Where is the station?',2600);assert.notEqual(await txt(p,'#t'),'離線：Where is the station?');await wait(700);assert.equal(await txt(p,'#t'),'離線：Where is the station?');assert.match(await txt(p,'#via'),/^離線翻譯，網路比較慢/);
 await typeIn(p,'Good morning everyone',700);assert.equal(await txt(p,'#t'),'離線：Good morning everyone');await p.evaluate(()=>{googleDownUntil=0;window.NOOFF=true});await typeIn(p,'Where is the station?',5000);assert.equal(await txt(p,'#t'),'車站在哪裡？');
 await p.click('#openSet');await sec(p,'ocr');await p.click('#keepPic');assert.equal(await p.evaluate(()=>load('set',{}).keepPic),false);await p.screenshot({path:'build/101-ocr.png'});assert.deepEqual(p.errors,[]);
 
@@ -835,6 +835,16 @@ await p.locator('#earsRow button').click();assert.deepEqual((await log(p,'dropMo
 await p.evaluate(a=>{REL={tag_name:'v'+VERSION,assets:a}},ASSETS('x'));await p.locator('#edition button').click();await wait(100);assert.equal(await got2(),'https://x/full.apk');await p.evaluate(a=>{REL={tag_name:'v9.0.0',assets:a};U.at=0;LOG.length=0},ASSETS('9.0.0'));await sec(p,'about');assert.match(await txt(p,'#about'),/精簡版/);await p.evaluate(()=>checkUpdate(true));await wait(60);await p.locator('#about button',{hasText:'更新到'}).click();assert.equal(await got2(),'https://x/lite.apk');
 await sec(p,'check');assert.equal(await p.evaluate(()=>TESTS.some(t=>t[0]==='離線語音模型')),false);await p.evaluate(()=>{ASR={error:14};openSet('packs')});await wait(200);assert.ok(!/離線語音模型/.test(await txt(p,'#packs')),'精簡版不能叫人去下載');await p.evaluate(()=>openSet('offline'));await wait(100);assert.ok(!/免按/.test(await txt(p,'#ready')));
 await p.evaluate(()=>{while(view!=='text')back();S.live={from:'ja',to:'zh-TW'}});await p.click('#start');await wait(100);assert.equal((await log(p,'hearMic')).length,0);assert.equal((await log(p,'listen')).at(-1)[1],'ja-JP');await p.evaluate(()=>stopAll());assert.deepEqual(p.errors,[]);
+
+// 繁轉簡：不能轉出罕用字，離線翻譯會看不懂
+p=await open();assert.equal(await p.evaluate(async()=>{await loadZh();return Zh.t2s('晚餐吃什麼 老闆 兩隻 週末 幾點鐘 牛肉麵 頭髮 床 薑 針 濕 複製 著名 等著')}),'晚餐吃什么 老板 两只 周末 几点钟 牛肉面 头发 床 姜 针 湿 复制 著名 等着');
+// 網路慢：先給離線的，連網的到了自動換上，紀錄也換
+await p.evaluate(()=>{HAVE=['en-ja','en-zh','ja-en','zh-en'].flatMap(p=>Object.values(MODELS[p].f).flat().map(f=>p+'/'+f[0]));ev('models',HAVE);Offline.translate=async(q,from)=>({t:'離線的',r:'',src:from,local:true});NET='slow';S.text={from:'ja',to:'zh-TW'}});
+await p.fill('#q','駅');await wait(3200);assert.equal(await txt(p,'#t'),'離線的');assert.match(await txt(p,'#via'),/等連網的結果/);await wait(2200);assert.equal(await txt(p,'#t'),'[駅]');assert.equal(await txt(p,'#via'),'');await wait(1200);assert.equal(await p.evaluate(()=>H[0].items[0].t),'[駅]');assert.equal(await p.evaluate(()=>onBackup()),false);
+// 已經改打別的，晚到的結果不能蓋上來
+await p.fill('#q','駅前');await wait(3200);await p.evaluate(()=>{NET=''});await p.fill('#q','出口');await wait(2500);assert.equal(await p.evaluate(()=>$('t').textContent!=='[駅前]'),true);
+await p.evaluate(()=>{S.offline=true;return typed()});assert.match(await txt(p,'#via'),/優先用離線/);assert.deepEqual(p.errors,[]);
+if(MODEL_DIR&&fs.existsSync(MODEL_DIR+'/en-ja')){p=await open();await p.evaluate(()=>{HAVE=['en-ja','zh-en'].flatMap(p=>Object.values(MODELS[p].f).flat().map(f=>p+'/'+f[0]));ev('models',HAVE)});assert.match(await p.evaluate(async()=>(await Offline.translate('晚餐吃什麼','zh-TW','ja')).t),/夕食.*何.*食べ/)}
 
 // 螢幕翻譯：點一句看原文、唸、複製；點空白處和看原圖都會收起來
 p=await open('light',800,'overlay.html#screen');await wait(500);await p.evaluate(()=>ev('shot'));await p.waitForFunction(()=>P.blocks.length,null,{timeout:60000});await wait(100);

@@ -460,7 +460,7 @@ function paint(o,msg){
   $('r').textContent=o&&o.r||'';$('r').hidden=!(o&&o.r);
   $('money').hidden=$('backT').hidden=true;$('more').hidden=!o||o.t.length>400;
   $('dict').hidden=!o?.dict;$('dict').replaceChildren(...(o?.dict||[]).map(([pos,w])=>{const d=el('p');d.append(el('small',pos),w.join('、'));return d}));
-  $('via').textContent=!o?'':o.local?'離線翻譯':o.old?'以前翻過的':o.spare?'備援翻譯':'';
+  $('via').textContent=!o?'':o.local?(S.offline?'離線翻譯（設定了優先用離線）':o.later?'離線翻譯，網路比較慢，等連網的結果':'離線翻譯'):o.old?'以前翻過的':o.spare?'備援翻譯':'';
   if(view==='text')drawLangs();
 }
 async function typed(heard){
@@ -477,6 +477,11 @@ async function typed(heard){
       o={...x,src:to,to:other(to)};
     }catch(e){if(n!==seq)return}
     paint(o);
+    o.later?.then(x=>{ // 先給離線的，連網的到了就換上
+      if(n!==seq)return;
+      if(!x)return $('via').textContent='離線翻譯';
+      o={...x,to:o.to,...(heard||o.to!==to?{src:o.src}:{})};paint(o);if(draft?.items[0].s===q){draft.items[0]={s:q,t:o.t,r:o.r};record(draft)}
+    });
     moneyNote(q,from==='auto'?o.src||Offline.guess(q):from).then(m=>{if(n===seq&&m){$('money').textContent='約 '+m;$('money').hidden=false}});
     keepT=setTimeout(()=>{ // 停下來 2 秒才存，邊打邊改只留一筆
       draft=draft||{k:'text'};Object.assign(draft,{from:o.to===to?from:o.src,to:o.to,at:Date.now(),items:[{s:q,t:o.t,r:o.r}]});record(draft)},2000);

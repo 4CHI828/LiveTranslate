@@ -1,7 +1,7 @@
 'use strict';
 /* App 畫面（index.html）和懸浮視窗（overlay.html）共用：語言、儲存、翻譯、麥克風、匯率。
    N 是 Android 提供的功能（Core.java）。每個畫面要自己定義 toast()。 */
-const VERSION='1.0.8';
+const VERSION='1.0.9';
 addEventListener('error',e=>N.log('畫面錯誤：'+e.message+' '+(e.filename||'').split('/').pop()+':'+e.lineno));
 addEventListener('unhandledrejection',e=>N.log('畫面錯誤：'+(e.reason?.message||e.reason)));
 const $=id=>document.getElementById(id);
@@ -288,12 +288,15 @@ async function anyTranslate(q,from,to,draft){
   const can=Offline.can(q,from,to),local=()=>Offline.translate(q,from,to);
   if(S.offline&&can)return local();
   if(!draft){const o=await tryOfficial(q,from,to);if(o)return o}
+  let ask,later;
   if(!onBackup())try{
     const word=q.length<=30&&!draft&&!/[。！？.!?\n]/.test(q)&&q.split(/\s+/).length<=3; // 單字順便查字典
-    const ask=google(q,from,to,word);
+    ask=google(q,from,to,word);
     return {...parseGoogle(await (can?soon(ask):ask),to),by:'free'};
-  }catch(e){googleDownUntil=Date.now()+(e.slow?20000:60000);N.log('Google 翻譯失敗：'+e.message+(can?'，改用離線':'，改用備援'))}
-  if(can)return local(); // 連不上時先用手機裡的離線翻譯，再找以前翻過的，最後試備援網站
+  }catch(e){
+    if(e.slow)later=ask.then(x=>{const o={...parseGoogle(x,to),by:'free'};googleDownUntil=0;return o}).catch(()=>null); // 晚一點才到的連網結果，畫面可以拿來換掉離線的
+    googleDownUntil=Date.now()+(e.slow?20000:60000);N.log('Google 翻譯失敗：'+e.message+(can?'，改用離線':'，改用備援'))}
+  if(can)return {...await local(),later}; // 連不上時先用手機裡的離線翻譯，再找以前翻過的，最後試備援網站
   const old=before(q,from,to);if(old)return old;
   if(q.length>1500)throw Error('太長，備援網站不收');
   const pair=encodeURIComponent((from==='auto'?'Autodetect':from)+'|'+to);
