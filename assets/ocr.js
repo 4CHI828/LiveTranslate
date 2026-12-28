@@ -236,11 +236,12 @@ function dishes(bs){
   const names=[],costs=[];
   for(const b of bs){
     const p=cost(b.text),s=b.text.replace(MONEY,' ').replace(/税込み?|税抜き?|税別|[()（）[\]【】]/g,' ').replace(/\s+/g,' ').replace(/^[\s.・…:：\-—]+|[\s.・…:：\-—~～]+$/g,'');
-    const n=!p&&/^(\d{1,3}(?:[,，]\d{3})+|\d{1,4}\.\d{1,2}|\d{2,6})$/.exec(s); // 只寫數字的價錢
+    const n=!p&&/^(\d{1,3}(?:[.,，]\d{3})+|\d{1,4}[.,]\d{1,2}|\d{2,6})$/.exec(s); // 只寫數字的價錢
     if(/\p{L}{2}|\p{Script=Han}/u.test(s))names.push({b,s,v:p?.v,cur:p?.cur});
-    else if(p||n)costs.push({b,v:p?p.v:+n[1].replace(/[,，]/g,''),cur:p?.cur});
+    else if(p||n)costs.push({b,v:p?.v,n:n?.[1],cur:p?.cur});
   }
   const common=[...names,...costs].find(x=>x.cur)?.cur||(place==='ja'?'JPY':/[\uac00-\ud7af]/.test(all)?'KRW':'');
+  for(const c of costs)c.v??=numOf(c.n,common);
   const pair=(c,score)=>{let best=null,min=Infinity;for(const n of names)if(n.v===undefined){const x=score(n.b,c.b);if(x<min){min=x;best=n}}if(best){best.v=c.v;best.cur=c.cur||common;c.used=true}};
   const place2=(n,c)=>{const x=c.cx-n.cx,y=c.cy-n.cy;return [x*n.ux+y*n.uy,y*n.ux-x*n.uy]}; // 沿著字的方向、垂直的方向
   for(const c of costs)pair(c,(n,p)=>{const [a,d]=place2(n,p);return !n.tall&&a>0&&Math.abs(d)<.7*Math.max(n.lineH,p.lineH)?Math.max(0,a-(n.w+p.w)/2):Infinity});

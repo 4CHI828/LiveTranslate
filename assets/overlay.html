@@ -44,6 +44,12 @@ document.documentElement.style.setProperty('--z',z);document.documentElement.sty
 const say=m=>{$('msg').textContent=m||'';$('msg').hidden=!m};
 const toast=m=>MODE==='screen'?say(m):note(m);
 
+/** 這個視窗開著的時候，使用者可能回 App 改了語言、翻譯服務或固定譯名 */
+function fresh(){
+  const old=S.engine+S.best;Object.assign(S,load('set',{}));G=load('gloss',[]);
+  if(old!==S.engine+S.best){memo.clear();paid.bad.clear();paid.until=0}
+}
+
 /* ---- 螢幕翻譯 ---- */
 const P={img:null,blocks:[],seq:0,original:false};
 function draw(){
@@ -53,7 +59,7 @@ function draw(){
   $('flip').hidden=!has;$('flip').textContent=P.original?'看譯文':'看原圖';
 }
 async function shot(){
-  const n=++P.seq;Object.assign(P,{blocks:[],original:false});$('flip').hidden=true;
+  const n=++P.seq;fresh();paid.until=0;Object.assign(P,{blocks:[],original:false});$('flip').hidden=true;
   try{
     const img=new Image();img.crossOrigin='anonymous';img.src=LOCAL+'photo.jpg?'+Date.now();await img.decode();
     P.img=img;draw();say('正在準備認字…');
@@ -85,7 +91,7 @@ function note(m){noteEl?.remove();noteEl=null;if(!m)return;noteEl=document.creat
 function hear(text,last){
   if(text){
     text=hearText(text,HANT?from:'');
-    if(!cur){cur={s:'',t:'',from,to};note('');const d=document.createElement('div'),s=document.createElement('p'),t=document.createElement('p');s.className='s';t.className='t';d.append(s,t);job(cur).el=d;[...$('cap').children].slice(0,-1).forEach(e=>e.remove());$('cap').lastElementChild?.classList.add('old');$('cap').append(d)}
+    if(!cur){fresh();cur={s:'',t:'',from,to};note('');const d=document.createElement('div'),s=document.createElement('p'),t=document.createElement('p');s.className='s';t.className='t';d.append(s,t);job(cur).el=d;[...$('cap').children].slice(0,-1).forEach(e=>e.remove());$('cap').lastElementChild?.classList.add('old');$('cap').append(d)}
     cur.s=text;paint(cur);
   }
   if(!cur)return;

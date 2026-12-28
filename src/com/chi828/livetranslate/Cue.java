@@ -90,6 +90,7 @@ class Cue extends Thread {
 
             asr = model(core, language);
             listen(rec, vad, asr);
+            core.emit("cueState", "end"); // 停止之後，最後一段也辨識完了
         } catch (Throwable e) { // 包含載入不了 .so 的 Error
             core.log("離線語音停止：" + e.getClass().getSimpleName() + " " + e.getMessage());
             if (!quit) core.emit("cueErr", String.valueOf(e.getMessage()));
@@ -110,7 +111,10 @@ class Cue extends Thread {
         boolean talking = false;
         while (!quit) {
             int got = rec.read(pcm, 0, STEP);
-            if (got <= 0) return;
+            if (got <= 0) {
+                if (quit) return;
+                throw new IllegalStateException(projection == null ? "麥克風打不開，可能被其他 App 佔用" : "擷取不到手機的聲音");
+            }
             heard += got;
             if (paused) {
                 vad.reset();

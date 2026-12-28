@@ -1,7 +1,7 @@
 'use strict';
 /* App 畫面（index.html）和懸浮視窗（overlay.html）共用：語言、儲存、翻譯、麥克風、匯率。
    N 是 Android 提供的功能（Core.java）。每個畫面要自己定義 toast()。 */
-const VERSION='1.0.6';
+const VERSION='1.0.7';
 addEventListener('error',e=>N.log('畫面錯誤：'+e.message+' '+(e.filename||'').split('/').pop()+':'+e.lineno));
 addEventListener('unhandledrejection',e=>N.log('畫面錯誤：'+(e.reason?.message||e.reason)));
 const $=id=>document.getElementById(id);
@@ -112,15 +112,28 @@ const lang=c=>LANGS.find(l=>l[0]===c)||[c,c==='auto'?'自動偵測':c,c];
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('手機空間不足，紀錄沒有存到')}};
 const S=Object.assign({text:{from:'auto',to:'en'},live:{from:'en',to:'zh-TW'},talk:{from:'zh-TW',to:'ja'},phrase:'ja',auto:false,pack:true,offline:false,recent:[],ears:true,rate:1,engine:'free',speak:true,only:false,keepPic:true,best:false},load('set',{}));
-let H=load('hist',[]);
+const histRaw=()=>{try{return localStorage.getItem('hist')}catch(e){return null}};
+let H=load('hist',[]),seen=histRaw();
+/** App 和字幕視窗各拿著一份紀錄：存之前先把對方改過的拿進來，才不會互相蓋掉。有變就回傳 true。 */
+function pull(){
+  const raw=histRaw();if(raw===seen)return false;
+  const id=r=>r.n||JSON.stringify(r),read=s=>{try{return new Map((JSON.parse(s)||[]).map(r=>[id(r),r]))}catch(e){return new Map()}},was=read(seen),now=read(raw);seen=raw;
+  H=H.filter(r=>!was.has(id(r))||now.has(id(r))); // 對方刪掉的
+  for(const [k,r] of now){
+    const old=was.get(k),mine=H.find(x=>id(x)===k);
+    if(!old&&!mine){const i=H.findIndex(x=>x.at<=r.at);H.splice(i<0?H.length:i,0,r)}
+    else if(old&&mine&&JSON.stringify(old)!==JSON.stringify(r))Object.assign(mine,r); // 同一個物件繼續用，正在進行的對話才不會斷掉
+  }
+  return true;
+}
 const keep=()=>{ // 最多 500 筆；手機給的空間滿了就從最舊的開始丟，不要存不進新的
-  H=H.slice(0,500);
-  for(;;)try{return localStorage.setItem('hist',JSON.stringify(H))}catch(e){
+  pull();H=H.slice(0,500);
+  for(;;)try{const s=JSON.stringify(H);localStorage.setItem('hist',s);seen=s;return}catch(e){
     if(e.name!=='QuotaExceededError'||H.length<2)return toast('手機空間不足，紀錄沒有存到');
     H=H.slice(0,Math.floor(H.length*.8));
   }
 };
-const record=r=>{if(!H.includes(r))H.unshift(r);keep()};
+const record=r=>{pull();r.n||=Date.now().toString(36)+Math.random().toString(36).slice(2,8);if(!H.includes(r))H.unshift(r);keep()};
 
 /* ---- 翻譯來源 ---- */
 let httpId=0;const waiting={};
@@ -147,7 +160,7 @@ function parseMemory(json){
 function chunks(s,n=150){
   const out=[''];
   for(const p of s.match(/[^。！？.!?\n]*[。！？.!?\n]+|[^。！？.!?\n]+$/g)||[])
-    for(let i=0;i<p.length;i+=n){const c=p.slice(i,i+n);out.at(-1).length+c.length>n?out.push(c):out[out.length-1]+=c}
+    for(let i=0;i<p.length;){const c=p.slice(i,i+n).replace(/[\ud800-\udbff]$/,'');i+=c.length;out.at(-1).length+c.length>n?out.push(c):out[out.length-1]+=c} // 表情符號佔兩格，不能從中間切開
   return out.filter(x=>x.trim());
 }
 let googleDownUntil=0;
@@ -233,14 +246,14 @@ async function askAI(text,from,to){
 
 /* ---- 官方翻譯服務（要自己申請金鑰） ---- */
 const DL_TO={'zh-TW':'ZH-HANT','zh-CN':'ZH-HANS',en:'EN-US',pt:'PT-BR',no:'NB',iw:'HE'},DL_FROM={'zh-TW':'ZH','zh-CN':'ZH',no:'NB',iw:'HE'};
-const paid={until:0,bad:new Set(),why:''};
+const paid={until:0,bad:new Set(),why:'',miss:''}; // why 是要一直提醒的原因，miss 是這一次沒成功的原因
 async function official(q,from,to){
   const lines=q.split('\n'),at=lines.length<=50||AI[S.engine]?lines.map((l,i)=>l.trim()?i:-1).filter(i=>i>=0):null,text=at?at.map(i=>lines[i]):[q];
   let r;
   if(AI[S.engine])r=await askAI(text,from,to);
   else if(S.engine==='deepl'){
     const d=JSON.parse(await api('deepl',{text,target_lang:DL_TO[to]||to.toUpperCase(),...(from==='auto'?{}:{source_lang:DL_FROM[from]||from.toUpperCase()})})).translations;
-    r={t:d.map(x=>x.text),src:(d[0].detected_source_language||'').toLowerCase()};if(r.src==='zh')r.src='zh-TW';
+    const c=(d[0].detected_source_language||'').toLowerCase();r={t:d.map(x=>x.text),src:{zh:'zh-TW',nb:'no',he:'iw'}[c]||c};
   }else{
     const d=JSON.parse(await api('google',{q:text,target:to,format:'text',...(from==='auto'?{}:{source:from})})).data.translations;
     r={t:d.map(x=>x.translatedText),src:d[0].detectedSourceLanguage||from};
@@ -251,14 +264,15 @@ async function official(q,from,to){
 async function tryOfficial(q,from,to){
   const pair=S.engine+from+to;
   if(!S.engine||S.engine==='free'||Date.now()<paid.until||paid.bad.has(pair))return null;
-  try{const o=await official(q,from,to);paid.why='';return o}
+  try{const o=await official(q,from,to);paid.why=paid.miss='';return o}
   catch(e){
-    const code=+(/^HTTP (\d+)/.exec(e.message)||[0,0])[1],ai=AI[S.engine],b=e.body||'';
-    if(code===400&&!ai)paid.bad.add(pair); // 這個服務不支援這組語言
+    const code=+(/^HTTP (\d+)/.exec(e.message)||[0,0])[1],ai=AI[S.engine],b=e.body||'',key=/api.?key/i.test(b)&&code<=401||code===401&&b;
+    paid.miss=code===400?'這個服務不接受這個要求':/^等太久/.test(e.message)?'等太久沒有回應，請再試一次':/^HTTP 0/.test(e.message)?'連不上，請檢查網路':'服務的回應看不懂，請再試一次';
+    if(code===400&&!ai&&!key)paid.bad.add(pair); // 這個服務不支援這組語言
     else if(code){
       const dry=ai&&(code===402||/credit_balance|insufficient_quota|credit balance|spend_limit|spending limit/i.test(b)),busy=ai&&!dry&&(code===429||code>=500);
       paid.why=dry?'額度用完了，要到官網加值':busy?(code===429?'用得太快，或今天的次數用完了':'服務太忙'):
-        ai&&(/api.?key/i.test(b)&&code<=401||code===401&&b)?'金鑰不對，請重新貼上':ai&&/location|country|region/i.test(b)?'這個地區不能用':
+        key?'金鑰不對，請重新貼上':ai&&/location|country|region/i.test(b)?'這個地區不能用':
         {401:'還沒有填金鑰',403:ai?'金鑰沒有權限':'金鑰不對，或沒有開通翻譯服務',404:'模型已經停用，請更新 App',456:'這個月的額度用完了',429:'用得太快或額度用完了'}[code]||'服務回應 '+code;
       paid.until=Date.now()+(busy?60e3:600e3);toast(paid.why+'，先改用免費的 Google');
     }else if(ai)paid.until=Date.now()+20e3; // 連不上：先用別的，不要每句都等
@@ -268,13 +282,15 @@ async function tryOfficial(q,from,to){
 
 /** 手機裡有離線翻譯可用時，網路超過 2.5 秒沒回就先用離線的，不要讓人一直等 */
 const soon=ask=>{ask.catch(()=>{});return Promise.race([ask,new Promise((_,no)=>setTimeout(()=>no(Object.assign(Error('網路太慢'),{slow:true})),2500))])};
+/** 免費的 Google 翻譯；word 是單字，順便查字典 */
+const google=(q,from,to,word)=>http('https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&dt=rm'+(word?'&dt=bd':'')+'&sl='+from+'&tl='+to,'q='+encodeURIComponent(q));
 async function anyTranslate(q,from,to,draft){
   const can=Offline.can(q,from,to),local=()=>Offline.translate(q,from,to);
   if(S.offline&&can)return local();
   if(!draft){const o=await tryOfficial(q,from,to);if(o)return o}
   if(!onBackup())try{
     const word=q.length<=30&&!draft&&!/[。！？.!?\n]/.test(q)&&q.split(/\s+/).length<=3; // 單字順便查字典
-    const ask=http('https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&dt=rm'+(word?'&dt=bd':'')+'&sl='+from+'&tl='+to,'q='+encodeURIComponent(q));
+    const ask=google(q,from,to,word);
     return {...parseGoogle(await (can?soon(ask):ask),to),by:'free'};
   }catch(e){googleDownUntil=Date.now()+(e.slow?20000:60000);N.log('Google 翻譯失敗：'+e.message+(can?'，改用離線':'，改用備援'))}
   if(can)return local(); // 連不上時先用手機裡的離線翻譯，再找以前翻過的，最後試備援網站
@@ -321,16 +337,23 @@ async function loadRate(){
   if(rate&&Date.now()-rate.at<12*3600e3)return;
   try{const d=JSON.parse(await http('https://open.er-api.com/v6/latest/TWD'));if(d.result==='success')save('rate',rate={at:Date.now(),day:d.time_last_update_unix*1000,r:d.rates})}catch(e){} // 沒網路就用上次的
 }
-const UNIT={'日圓':'JPY','日元':'JPY','日幣':'JPY','韓元':'KRW','韓幣':'KRW','韓圜':'KRW','美元':'USD','美金':'USD','人民幣':'CNY','歐元':'EUR','英鎊':'GBP','港幣':'HKD','泰銖':'THB','越南盾':'VND',yen:'JPY',won:'KRW',dollars:'USD',dollar:'USD',euros:'EUR',euro:'EUR',pounds:'GBP',baht:'THB',jpy:'JPY',krw:'KRW',usd:'USD',eur:'EUR',thb:'THB',gbp:'GBP',hkd:'HKD',cny:'CNY','円':'JPY','圓':'JPY','元':'CNY','원':'KRW','บาท':'THB','฿':'THB','₫':'VND','đ':'VND','€':'EUR','£':'GBP','₩':'KRW','US$':'USD','HK$':'HKD','$':'USD','ドル':'USD'};
+const UNIT={'日圓':'JPY','日元':'JPY','日幣':'JPY','韓元':'KRW','韓幣':'KRW','韓圜':'KRW','美元':'USD','美金':'USD','人民幣':'CNY','歐元':'EUR','英鎊':'GBP','港幣':'HKD','泰銖':'THB','越南盾':'VND',yen:'JPY',won:'KRW',dollars:'USD',dollar:'USD',euros:'EUR',euro:'EUR',pounds:'GBP',baht:'THB',jpy:'JPY',krw:'KRW',usd:'USD',eur:'EUR',thb:'THB',gbp:'GBP',hkd:'HKD',cny:'CNY',vnd:'VND','vnđ':'VND','円':'JPY','圓':'JPY','元':'CNY','원':'KRW','บาท':'THB','฿':'THB','₫':'VND','đ':'VND','€':'EUR','£':'GBP','₩':'KRW','US$':'USD','HK$':'HKD','$':'USD','ドル':'USD'};
 const UNITS=Object.keys(UNIT).filter(u=>!/\$/.test(u)).sort((a,b)=>b.length-a.length).map(u=>/^[a-z]+$/.test(u)?u+'\\b':u).join('|');
 const CNAME={JPY:'日圓',CNY:'人民幣',KRW:'韓元',THB:'泰銖',VND:'越南盾',EUR:'歐元',GBP:'英鎊',USD:'美元',HKD:'港幣'};
 const TEN={'千':1e3,'万':1e4,'萬':1e4,'만':1e4,'億':1e8,'亿':1e8,'억':1e8};
-const NUM='(\\d{1,3}(?:[,，]\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?)',MONEY=new RegExp('(NT\\$|US\\$|HK\\$|[¥￥€£₩฿₫$])\\s*'+NUM+'(?:\\s*([千万萬億亿만억]))?|'+NUM+'\\s*([千万萬億亿만억])?\\s*('+UNITS+')','gi');
+/* 千分位和小數點各國相反：1,234.50 和 1.234,50 都要認得 */
+const NUM='(\\d{1,3}(?:[.,，]\\d{3})+(?:[.,]\\d{1,2})?(?!\\d)|\\d+(?:[.,]\\d{1,2}(?!\\d)|\\.\\d+)?)',MONEY=new RegExp('(NT\\$|US\\$|HK\\$|[¥￥€£₩฿₫$])\\s*'+NUM+'(?:\\s*([千万萬億亿만억]))?|'+NUM+'\\s*([千万萬億亿만억])?\\s*('+UNITS+')','gi');
+function numOf(n,cur){
+  n=n.replace(/，/g,',');const m=/([.,])(\d+)$/.exec(n);if(!m)return +n;
+  const whole=n.slice(0,m.index).replace(/[.,]/g,''),once=!/[.,]/.test(n.slice(0,m.index));
+  if(m[2].length===3&&!(once&&m[1]==='.'&&/USD|GBP|HKD/.test(cur)))return +(whole+m[2]); // 後面三位是千分位；美元、英鎊、港幣的「3.459」是小數
+  return m[1]===','&&/JPY|KRW|VND/.test(cur)?+m[2]:+(whole+'.'+m[2]); // 這幾種錢沒有小數，「10,20円」是兩個數字
+}
 /** 找出文字裡的外幣金額，回傳 [{cur,v}]。place 是照片的語言：'ja' 或 'zh-CN'，用來分辨 ¥ 和「元」。 */
 function amounts(text,place){
   const out=[],add=(n,u,x)=>{
-    const cur=u==='¥'||u==='￥'?(place==='zh-CN'?'CNY':'JPY'):(u==='元'&&place!=='zh-CN')||(u==='圓'&&place==='zh-TW')?null:UNIT[u.toLowerCase()]||UNIT[u],v=+n.replace(/[,，]/g,'')*(TEN[x]||1);
-    if(cur&&v)out.push({cur,v});
+    const cur=u==='¥'||u==='￥'?(place==='zh-CN'?'CNY':'JPY'):(u==='元'&&place!=='zh-CN')||(u==='圓'&&place==='zh-TW')?null:UNIT[u.toLowerCase()]||UNIT[u];if(!cur)return;
+    const v=numOf(n,cur)*(TEN[x]||1);if(v)out.push({cur,v});
   };
   for(const m of text.matchAll(MONEY))m[1]?m[1].toUpperCase()!=='NT$'&&add(m[2],m[1],m[3]):add(m[4],m[6],m[5]);
   return out;

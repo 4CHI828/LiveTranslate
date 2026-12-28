@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Matrix;
@@ -47,7 +48,27 @@ public class MainActivity extends Activity {
         setContentView(core.web);
     }
 
+    /** 手機切換深淺色時不重開畫面，正在聽的才不會中斷；顏色由網頁自己換。 */
+    @Override
+    public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        core.emit("night", (c.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES ? 1 : 0);
+    }
+
     // ---- 從別的 App 選字、分享，或長按桌面圖示進來 ----
+
+    /** 拍照時系統可能為了省記憶體把 App 關掉，回來時網頁還沒載入好；照片先留著，等 ready() 再交給它。 */
+    private boolean ready, photoWaiting;
+
+    private void photoDone() {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (ready) core.emit("photo", null);
+                else photoWaiting = true;
+            }
+        });
+    }
 
     @Override
     protected void onNewIntent(Intent i) {
@@ -78,7 +99,7 @@ public class MainActivity extends Activity {
                 try {
                     if (from != null) Core.copy(getContentResolver().openInputStream(from), new FileOutputStream(shot));
                     preparePhoto(shot);
-                    core.emit("photo", null);
+                    photoDone();
                 } catch (Exception | OutOfMemoryError e) {
                     core.log("圖片打不開：" + e.getClass().getSimpleName() + " " + e.getMessage());
                     core.emit("photoErr", null);
@@ -157,7 +178,15 @@ public class MainActivity extends Activity {
         /** 網頁載入好了，可以處理分享進來的內容。 */
         @JavascriptInterface
         public void ready() {
-            ui(new Runnable() { @Override public void run() { deliver(); } });
+            ui(new Runnable() {
+                @Override
+                public void run() {
+                    ready = true;
+                    if (photoWaiting) photoDone();
+                    photoWaiting = false;
+                    deliver();
+                }
+            });
         }
 
         @JavascriptInterface

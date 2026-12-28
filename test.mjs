@@ -736,6 +736,63 @@ await p.evaluate(()=>ev('final','Good morning everyone'));await wait(200);assert
 await p.click('#takePhoto');await p.waitForFunction(()=>P.blocks.length&&P.blocks[0].t,null,{timeout:60000});assert.ok(await p.evaluate(()=>P.blocks.every(b=>b.t.startsWith('AI:'))));assert.equal((await log(p,'api')).length,aiN+2);assert.deepEqual(p.errors,[]);
 for(const w of [393,340]){p=await open('light',750);await p.setViewportSize({width:w,height:750});await p.evaluate(()=>{for(let i=0;i<8;i++)size(1);S.engine='openai'});await p.click('#openSet');await sec(p,'engine');await p.evaluate(()=>drawPrefs());await p.screenshot({path:`build/132-ai-${w}.png`});assert.deepEqual(await p.locator('#engines button,#aiBest button,#aiHow button').evaluateAll(b=>b.filter(x=>{const r=document.createRange();r.selectNodeContents(x);const t=r.getBoundingClientRect(),o=x.getBoundingClientRect();return t.left<o.left||t.right>o.right||r.getClientRects().length>1||o.right>innerWidth}).map(x=>x.textContent)),[])}
 
+// ---- 1.0.7 檢查出來的問題 ----
+// 手機上 App 和懸浮視窗的 WebView 在同一個程序、共用儲存空間。測試用的無痕瀏覽器很忙時偶爾會把兩個視窗分成兩份，那樣測不出東西，整個重開到真的共用為止
+const both=async(page,init='',before=()=>{})=>{
+  for(let i=0;i<12;i++){
+    p=await open('light',800,'index.html',init);await p.evaluate(before);await p.evaluate(()=>localStorage.probe='1');await p.context().addInitScript(fake,DICT);
+    const [o]=await Promise.all([p.context().waitForEvent('page'),p.evaluate(u=>{window.open(u)},page)]);o.errors=[];o.on('pageerror',e=>o.errors.push(e.message));await o.waitForLoadState();await wait(200);
+    if(await o.evaluate(()=>localStorage.probe)==='1')return o;
+  }
+  throw Error('兩個視窗沒有共用儲存空間');
+};
+const words=q=>q.evaluate(()=>JSON.parse(localStorage.hist||'[]').map(r=>r.items[0].s));
+{ // 字幕和 App 同時存紀錄，誰都不能蓋掉誰；全部刪除後舊的不能跑回來
+  const o=await both('overlay.html#mic',"if(!localStorage.getItem('set'))localStorage.setItem('set',JSON.stringify({live:{from:'en',to:'zh-TW'},talk:{from:'zh-TW',to:'ja'}}))",()=>record({k:'text',from:'en',to:'zh-TW',at:5,items:[{s:'old',t:'舊的'}]}));
+  await o.evaluate(()=>ev('final','Good morning everyone'));await wait(300);await typeIn(p,'Where is the station?',2800);assert.deepEqual((await words(p)).sort(),['Good morning everyone','Where is the station?','old'],'App 存的時候要留住字幕');
+  await o.evaluate(()=>ev('final','Good morning everyone, welcome to the tour.'));await wait(300);assert.deepEqual((await words(p)).sort(),['Good morning everyone','Where is the station?','old'],'字幕存的時候要留住 App 的');
+  await p.evaluate(()=>ev('resume'));assert.equal(await p.evaluate(()=>H.find(r=>r.k==='cap').items.length),2);assert.equal(await p.evaluate(()=>H.includes(draft)),true);
+  // 對話中途字幕存過紀錄，回來再說話還是同一筆
+  await p.evaluate(()=>{openTalk();return talkDone('from','謝謝')});await o.evaluate(()=>ev('final','Good morning everyone'));await wait(300);await p.evaluate(()=>{ev('resume');return talkDone('from','你好')});assert.deepEqual(await p.evaluate(()=>H.filter(r=>r.k==='talk').map(r=>r.items.length)),[2]);
+  await p.evaluate(()=>back());await p.click('#openHist');await p.click('#wipe');await p.click('#wipe');assert.deepEqual(await words(p),[]);await o.evaluate(()=>ev('final','Good morning everyone'));await wait(300);assert.deepEqual(await words(p),['Good morning everyone'],'刪掉的舊紀錄不能跑回來');assert.deepEqual([p.errors,o.errors],[[],[]]);
+}
+{ // 懸浮按鈕開著時回 App 改設定，下一次按就要用新的
+  const o=await both('overlay.html#screen');await p.evaluate(()=>{S.screen={from:'ja',to:'en'};S.engine='gemini';save('set',S);save('gloss',[{s:'a',t:'b',to:''}])});
+  await o.evaluate(()=>{ev('shot')});await wait(50);assert.deepEqual(await o.evaluate(()=>[S.screen.to,S.engine,G.length]),['en','gemini',1]);
+}
+// 打開設定不能用掉自己的額度，寫「Google 翻譯正常」就要真的問過 Google
+p=await open();await p.evaluate(()=>{S.engine='gemini';save('set',S);LOG.length=0});await p.click('#openSet');await wait(300);assert.equal((await log(p,'api')).length,0);assert.equal((await log(p,'google')).length,1);await sec(p,'check');assert.match(await txt(p,'#checks'),/Google 翻譯正常/);
+await p.evaluate(()=>{NET='nogoogle';refresh()});await wait(300);assert.match(await txt(p,'#checks'),/目前用備援/);await p.evaluate(()=>{NET='down';refresh()});await wait(300);assert.match(await txt(p,'#checks'),/連不上，請檢查網路/);
+if(MODEL_DIR){
+  await p.evaluate(()=>{HAVE=['en-zh','zh-en'].flatMap(p=>Object.values(MODELS[p].f).flat().map(f=>p+'/'+f[0]));ev('models',HAVE);S.offline=true;refresh()});await p.waitForFunction(()=>A.net==='local',null,{timeout:20000});assert.match(await txt(p,'#checks'),/Google 連不上，目前用離線翻譯/);
+  // 優先用離線時，選了自己的服務要說清楚，也能直接關掉
+  await p.evaluate(()=>{NET='ok';googleDownUntil=0});await sec(p,'engine');await p.evaluate(()=>drawPrefs());assert.equal(await p.isVisible('#engOff'),true);await p.evaluate(()=>$('toast').hidden=true);await p.screenshot({path:'build/140-engoff.png'});await p.locator('#engOff button').click();assert.equal(await p.evaluate(()=>S.offline),false);assert.equal(await p.isVisible('#engOff'),false);
+}
+// 金額：千分位和小數點
+p=await open();await p.evaluate(()=>loadRate());
+for(const [t,v,cur] of [['50.000đ',50000,'VND'],['120.000 VND',120000,'VND'],['12,90 €',12.9,'EUR'],['1.200 €',1200,'EUR'],['€1.234,50',1234.5,'EUR'],['€1,234.50',1234.5,'EUR'],['1,200円',1200,'JPY'],['¥980',980,'JPY'],['12.50€',12.5,'EUR'],['$3.459',3.459,'USD'],['$1,200',1200,'USD'],['1.5万円',15000,'JPY'],['12,000원',12000,'KRW'],['₩9.000',9000,'KRW'],['1,234,567円',1234567,'JPY'],['10,20円',20,'JPY'],['2,000,00 €',2000,'EUR']])assert.deepEqual(await p.evaluate(t=>amounts(t,'')[0],t),{cur,v},t);
+assert.deepEqual(await p.evaluate(()=>dishes([['Pizza',100],['12,50',400],['Pasta',100],['9,00 €',400]].map(([text,cx],i)=>({text,cx,cy:50+50*(i>>1),w:80,h:30,lineH:30,ux:1,uy:0}))).map(d=>[d.s,d.v,d.cur])),[['Pizza',12.5,'EUR'],['Pasta',9,'EUR']]);
+// 點餐單：留下份量，只去掉含稅
+assert.deepEqual(await p.evaluate(()=>['生啤酒（中杯）','咖哩飯（大）980日圓','炸雞（含稅）','炸雞 1,000日圓（含稅1,100日圓）','Curry (large) $12 (tax included)'].map(t=>dishName({b:{t}}))),['生啤酒（中杯）','咖哩飯（大）','炸雞','炸雞','Curry (large)']);
+// Google 官方的金鑰填錯要說是金鑰；AI 回應看不懂不能說成網路問題
+await p.click('#openSet');await sec(p,'engine');await p.locator('#engines button',{hasText:'Google 官方'}).click();await p.evaluate(()=>{APIERR=400;APIBODY='{"error":{"message":"API key not valid. Please pass a valid API key."}}'});await p.fill('#key','bad');await p.click('#keySave');await wait(150);assert.match(await txt(p,'#toast'),/金鑰不對/);assert.equal(await p.evaluate(()=>paid.bad.size),0);
+await p.locator('#engines button',{hasText:'Claude'}).click();await p.evaluate(()=>{APIERR=0;AIRAW='Sorry'});await p.fill('#key','k');await p.click('#keySave');await wait(150);assert.match(await txt(p,'#toast'),/看不懂/);await p.evaluate(()=>{AIRAW=''});
+// 語音翻譯用離線模型：按停止要等最後一段；沒人說話就說沒聽到；再按一次不等；雙人對話也一樣
+p=await open();const hearing=async()=>{await wait(80);await p.evaluate(()=>ev('cueState','on'))},cue=(s,x={})=>p.evaluate(([s,x])=>ev('cue',{s,last:false,lang:'en',...x}),[s,x]);
+await p.evaluate(()=>{HAVE=['asr/model.int8.onnx','asr/tokens.txt'];ev('models',HAVE);S.text={from:'auto',to:'zh-TW'};S.talk={from:'en',to:'zh-TW'};drawLangs()});await p.click('#voice');await hearing();await cue('Where is');await p.click('#voice');assert.equal(await txt(p,'#voice'),'辨識中');assert.equal((await log(p,'hearStop')).length>0,true);
+await cue('Where is the station?',{last:true,tail:true});await p.evaluate(()=>ev('cueState','end'));await wait(200);assert.equal(await txt(p,'#t'),'車站在哪裡？');assert.equal(await txt(p,'#voice'),'語音翻譯');assert.equal(await p.inputValue('#q'),'Where is the station?');
+await p.click('#voice');await hearing();await p.click('#voice');await p.evaluate(()=>ev('cueState','end'));assert.match(await txt(p,'#toast'),/沒有聽到聲音/);await p.click('#voice');await hearing();await cue('Good morning everyone');await p.click('#voice');await p.click('#voice');await wait(150);assert.equal(await txt(p,'#t'),'大家早安');
+await p.click('#voice');await hearing();await p.click('#voice');await p.evaluate(()=>back());await cue('Where is the station?',{last:true,tail:true});await wait(100);assert.equal(await p.inputValue('#q'),'','取消的不能又冒出來');
+await p.evaluate(()=>{E.until=Date.now()+1e6;A.asr={error:14}});await p.click('#openTalk');await p.click('#sideA .mic');await hearing();await p.click('#sideA .mic');await cue('Where is the station?',{last:true,tail:true});await p.evaluate(()=>ev('cueState','end'));await wait(200);assert.equal(await txt(p,'#sideB .t'),'車站在哪裡？');assert.equal(await p.evaluate(()=>K.rec.items.length),1);
+// 麥克風被佔用只是一時的，下次還是能自動分辨語言
+await p.evaluate(()=>back());await p.click('#voice');await hearing();await p.evaluate(()=>ev('cueErr','麥克風打不開，可能被其他 App 佔用'));assert.match(await txt(p,'#toast'),/麥克風打不開/);assert.equal(await p.evaluate(()=>E.bad),false);assert.deepEqual(p.errors,[]);
+// 說的就是目標語言：還沒說完不能用到自己的額度
+await p.evaluate(()=>{S.engine='gemini';LOG.length=0});await p.click('#voice');await hearing();for(const q of ['請問附近有便利商店','請問附近有便利商店嗎？']){await cue(q,{lang:'zh'});await wait(1100)}assert.equal((await log(p,'api')).length,0);await cue('請問附近有便利商店嗎？',{lang:'zh',last:true});await wait(200);assert.equal((await log(p,'api')).length,1);
+// 手機切換深淺色：不重開畫面，顏色跟著換；自己選過的不變
+p=await open();const bg=()=>p.evaluate(()=>getComputedStyle(document.body).backgroundColor),day=await bg();await p.evaluate(()=>ev('night',1));assert.notEqual(await bg(),day);await p.evaluate(()=>ev('night',0));assert.equal(await bg(),day);await p.evaluate(()=>{S.mode='light';ev('night',1)});assert.equal(await bg(),day);
+// 少見的：備援翻譯切到表情符號、不認得的語言代碼
+await p.evaluate(()=>{NET='nogoogle'});assert.ok((await p.evaluate(async()=>(await translate('a'.repeat(149)+'😀 hello','en','zh-TW')).t)).includes('😀'));await p.evaluate(()=>ev('noTts','he'));assert.match(await txt(p,'#toast'),/朗讀語音/);assert.deepEqual(p.errors,[]);
+
 // 螢幕翻譯：點一句看原文、唸、複製；點空白處和看原圖都會收起來
 p=await open('light',800,'overlay.html#screen');await wait(500);await p.evaluate(()=>ev('shot'));await p.waitForFunction(()=>P.blocks.length,null,{timeout:60000});await wait(100);
 const at=t=>p.evaluate(t=>{const b=P.blocks.find(b=>b.text===t),c=$('pic'),k=Math.min(c.clientWidth/c.width,c.clientHeight/c.height);return [(c.clientWidth-c.width*k)/2+b.cx*k,(c.clientHeight-c.height*k)/2+b.cy*k]},t);

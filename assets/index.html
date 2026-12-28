@@ -344,6 +344,7 @@ body{zoom:var(--u,1)}#zoom{zoom:calc(1/var(--u,1))}#zoomInfo,#zoomClose{zoom:var
   <section data-b="look" hidden><h2>配色</h2><div id="looks" role="radiogroup" aria-label="顏色"></div><div id="modes" role="radiogroup" aria-label="深淺"></div></section>
   <section data-b="rate" hidden><h2>朗讀</h2><button id="autoSay" class="sw" role="switch">語音翻譯和對話，翻完自動唸出來<i></i></button><div id="rates" class="seg" role="radiogroup" aria-label="朗讀速度"></div></section>
   <section data-b="engine" hidden><h2>翻譯服務</h2><p id="engNote"></p><div id="engines" class="seg" role="radiogroup" aria-label="翻譯服務"></div>
+  <div id="engOff" class="off" hidden><div>「優先用離線翻譯」開著<small>有下載的語言會用離線翻，不會用到這個服務</small></div><button class="act">關掉</button></div>
   <details id="aiHow" hidden><summary></summary><ol></ol><div class="row"><button id="aiKey" class="act">去申請金鑰</button><button id="aiBill" class="plain">加值和用量</button></div></details>
   <div id="keyBox" class="keyrow" hidden><input id="key" class="find" type="password" placeholder="貼上金鑰" aria-label="金鑰" autocomplete="off"><button id="keySave" class="act">儲存</button></div>
   <div id="aiMore" hidden><div id="aiBest" class="seg" role="radiogroup" aria-label="翻譯品質"></div><p id="aiNote"></p></div></section>
@@ -383,16 +384,17 @@ body{zoom:var(--u,1)}#zoom{zoom:calc(1/var(--u,1))}#zoomInfo,#zoomClose{zoom:var
 let view='text',toastT;
 const MODES=[['auto','跟隨系統'],['light','淺色'],['dark','深色']];
 const blend=(a,b,t)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,'0')).join('');
+let night=''; // 手機在 App 開著時切換深淺色，由 Android 通知
 function dress(){
   const l=LOOK(),r=document.documentElement.style;
   r.setProperty('--sign',`light-dark(${l[2]},${l[3]})`);r.setProperty('--go',l[4]);
   for(const [k,a,x,b,y] of [['ground','#ffffff',.085,'#0f1318',.09],['paper','#ffffff',0,'#1b222a',.12],['line','#ffffff',.16,'#2c343d',.18]])r.setProperty('--'+k,`light-dark(${blend(a,l[2],x)},${blend(b,l[3],y)})`); // 底色和框線帶一點主色
-  r.colorScheme=S.mode==='light'||S.mode==='dark'?S.mode:'';
+  r.colorScheme=S.mode==='light'||S.mode==='dark'?S.mode:night;
   const pick=(box,list,key,now)=>$(box).replaceChildren(...list.map(o=>{
     const b=document.createElement('button');b.setAttribute('role','radio');b.setAttribute('aria-checked',o[0]===now);
     if(o[2]){const i=document.createElement('i');i.style.background=o[2];i.style.setProperty('--a',o[4]);b.append(i)}
     b.append(o[1]);b.onclick=()=>{S[key]=o[0];save('set',S);dress();tint();drawBlocks()};return b}));
-  pick('looks',LOOKS,'look',l[0]);pick('modes',MODES,'mode',r.colorScheme||'auto');
+  pick('looks',LOOKS,'look',l[0]);pick('modes',MODES,'mode',S.mode==='light'||S.mode==='dark'?S.mode:'auto');
 }
 // 手機的狀態列、導覽列跟著目前畫面的底色
 function tint(){
@@ -469,7 +471,7 @@ async function typed(heard){
     let o={to,...await translate(q,from,to,V.on)};if(heard)o.src=from; // 還在聽的時候先用免費的，說完再用自己的服務
     if(n!==seq)return;
     if(from==='auto'&&already(o,q,to))try{ // 打的就是目標語言：反過來翻成另一種
-      const x=await translate(q,to,other(to));if(n!==seq)return;
+      const x=await translate(q,to,other(to),V.on);if(n!==seq)return;
       o={...x,src:to,to:other(to)};
     }catch(e){if(n!==seq)return}
     paint(o);
@@ -512,7 +514,7 @@ function startVoice(){
   drawVoice();N.hush();awake();V.from==='auto'?startOne('auto'):hearOne(V.from);
 }
 function drawVoice(x=0){
-  $('voice').setAttribute('aria-pressed',V.on);$('voice').lastElementChild.textContent=V.on?'停止':'語音翻譯';$('voice').style.setProperty('--lv',x);
+  $('voice').setAttribute('aria-pressed',V.on);$('voice').lastElementChild.textContent=!V.on?'語音翻譯':E.ending?'辨識中':'停止';$('voice').style.setProperty('--lv',x);
   $('q').placeholder=!V.on?'輸入文字，會邊打邊翻':E.on&&!E.ready?'正在準備…':V.from==='auto'?'請說話，會自動分辨語言…':'請說 '+short(V.from)+'…';
 }
 function stopVoice(){if(!V.on)return;V.on=false;N.unlisten();stopOne();awake();drawVoice()}
@@ -526,7 +528,7 @@ async function voiceDone(text,code){
 const stopAll=()=>{stopLive();stopVoice();stopTalk();stopFree()};
 
 /* ---- 手機的語音辨識不能用時，語音翻譯和對話改用離線語音模型聽一句 ---- */
-const E={on:false,ready:false,bad:false,c:'',timer:0,until:0,wait:0,late:false,deaf:0};
+const E={on:false,ready:false,ending:false,bad:false,c:'',timer:0,until:0,wait:0,late:false,deaf:0};
 const HEARD={zh:'zh-TW',yue:'yue',en:'en',ja:'ja',ko:'ko'};
 const canOne=c=>Have.asr&&!!HEAR[c];
 /** 沒有網路，或 5 分鐘內才失敗過，就直接用模型，不用再等一次失敗 */
@@ -540,12 +542,19 @@ function hearOne(c){
 function startOne(c){
   clearTimeout(E.wait);
   N.log('離線語音模型聽 '+c);N.unlisten();
-  Object.assign(E,{on:true,ready:false,c,until:Date.now()+5*60e3});if(V.on)drawVoice();
+  Object.assign(E,{on:true,ready:false,ending:false,c,until:Date.now()+5*60e3});if(V.on)drawVoice();
   (c==='zh-TW'||c==='auto'?loadZh().catch(()=>{}):Promise.resolve()).then(()=>{if(E.on&&E.c===c)hearMic(HEAR[c]||c)});
 }
-function stopOne(){if(!E.on)return;E.on=false;clearTimeout(E.timer);N.hearStop()}
+/** 按「停止」：麥克風先關，等模型把最後一段辨識完再翻，話才不會少一截。再按一次就不等了。 */
+function endOne(){
+  if(!E.on||!E.ready)return false;
+  if(E.ending){oneEnd();return true}
+  E.ending=true;clearTimeout(E.timer);N.hearStop();E.timer=setTimeout(oneEnd,3000);if(V.on)drawVoice();return true;
+}
+function oneEnd(){if(!E.ending)return;E.ending=false;V.on?voiceDone($('q').value.trim()):K.on&&talkDone(K.on,half(K.on).querySelector('.t').textContent)}
+function stopOne(){if(!E.on)return;E.on=E.ending=false;clearTimeout(E.timer);N.hearStop()}
 function oneEvent(type,d){
-  if(type==='cueErr'){E.until=0;E.bad=true;stopVoice();stopTalk();return toast('離線語音停止了：'+d)}
+  if(type==='cueErr'){E.until=0;E.bad=!/麥克風/.test(d);stopVoice();stopTalk();return toast('離線語音停止了：'+d)}
   if(type==='cueState'){
     if(d!=='on')return;
     E.ready=true;if(V.on)drawVoice();
@@ -674,6 +683,7 @@ function ev(type,data){
   if(type==='granted')return want==='voice'?startVoice():want==='live'?startLive(true):want==='free'?startFree():want==='cap'||want==='mic'?App.startOverlay(want==='mic'?'mic':'caption'):startTalk(want);
   if(type==='pause')return stopAll();
   if(type==='resume')return resumed();
+  if(type==='night'){night=data?'dark':'light';dress();return tint()}
   if(type==='text')return shared(data);
   if(type==='go')return {photo:()=>$('takePhoto').click(),voice:()=>ask('voice'),live:()=>ask('live'),talk:openTalk}[data]?.();
   if(type==='note')return toast(data);
@@ -686,7 +696,7 @@ function ev(type,data){
   if(type==='photo')return readPhoto();
   if(type==='photoErr')return toast('這張圖打不開，請換一張');
   if(type==='check'||type==='asr'||type==='voices'||type==='pack')return onSetup(type,data);
-  if(type==='noTts'){toast('手機沒有「'+short(LANGS.find(l=>l[2]===data)[0])+'」的朗讀語音，可到「設定」下載')}
+  if(type==='noTts'){toast('手機沒有「'+short(LANGS.find(l=>l[2]===data)?.[0]||data)+'」的朗讀語音，可到「設定」下載')}
   if(type==='test'){T.wait[data.kind]?.(data);return}
   if(type==='spoken'||type==='noTts'){saying='';if(L.on&&L.speaking)nextSpeak();if(K.free)N.hearPause(false);return}
   if(type==='err'&&data!==6&&data!==7&&data!==9&&data!==3&&busy()&&(otherEngine()?(again(),true):rescue()))return;
@@ -722,7 +732,8 @@ function ev(type,data){
 
 /** 離線語音模型聽到的內容 */
 function onCue(type,d){
-  if(type==='cue'&&d.tail)return liveTail(d);
+  if(d==='end')return oneEnd(); // 停止之後，最後一段也辨識完了
+  if(type==='cue'&&d.tail&&!E.ending)return liveTail(d);
   if(E.on)return oneEvent(type,d);
   if(type==='cueErr'){
     if(K.free){stopFree();return toast('離線語音停止了：'+d)}
@@ -844,8 +855,8 @@ function resumed(){
 }
 async function refresh(){
   A.net=null;N.check();N.packs();N.listModels();drawSet();
-  googleDownUntil=0;
-  try{await anyTranslate('你好','zh-TW','en');A.net=onBackup()?(Offline.can('你好','zh-TW','en')?'local':'backup'):'ok'}catch(e){A.net='down'}
+  try{parseGoogle(await google('你好','zh-TW','en'),'en');googleDownUntil=0;A.net='ok'} // 直接問 Google，不能用到使用者自己的翻譯額度
+  catch(e){googleDownUntil=Date.now()+60000;try{await anyTranslate('你好','zh-TW','en',true);A.net=Offline.can('你好','zh-TW','en')?'local':'backup'}catch(e){A.net='down'}}
   drawSet();
 }
 function onSetup(type,d){
@@ -878,7 +889,7 @@ function checkRow(state,name,note,act){
 const T={on:false,rows:[],wait:{}};
 const phone=kind=>new Promise(done=>{T.wait[kind]=done;setTimeout(()=>done({state:'bad',note:'等太久沒有回應'}),45000);N.selfTest(kind)}).then(d=>[d.state,d.note]);
 const TESTS=[
-['連網翻譯',async()=>{try{const o=parseGoogle(await http('https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl=en&tl=zh-TW','q=Good%20morning'),'zh-TW');return [o.t?'ok':'bad',o.t?'Google 翻譯正常':'沒有回傳譯文']}catch(e){return ['bad','連不上 Google 翻譯']}}],
+['連網翻譯',async()=>{try{const o=parseGoogle(await google('Good morning','en','zh-TW'),'zh-TW');return [o.t?'ok':'bad',o.t?'Google 翻譯正常':'沒有回傳譯文']}catch(e){return ['bad','連不上 Google 翻譯']}}],
 ['離線翻譯',async()=>{
   const all=[['en','zh-TW','Where is the station?'],['zh-TW','en','車站在哪裡？'],['ja','zh-TW','駅はどこですか？'],['zh-TW','ja','車站在哪裡？'],['ko','zh-TW','역이 어디예요?']].filter(([f,t,q])=>Offline.can(q,f,t));
   if(!all.length)return ['wait','還沒下載，到「離線翻譯」下載'];
@@ -919,7 +930,7 @@ function drawSet(){
       :checkRow('ok','朗讀',c.tts.label+(c.tts.google?'':'，語言可能較少'),c.tts.google?null:['換成 Google',()=>N.store('com.google.android.tts')]));
   }
   rows.push({ok:checkRow('ok','翻譯連線','Google 翻譯正常'),backup:checkRow('bad','翻譯連線','Google 連不上，目前用備援，每天約 5,000 字',['重試',refresh]),
-    local:checkRow('ok','翻譯連線','目前沒有網路，使用離線翻譯'),down:checkRow('bad','翻譯連線','連不上，請檢查網路',['重試',refresh])}[A.net]||checkRow('wait','翻譯連線','檢查中…'));
+    local:checkRow('ok','翻譯連線','Google 連不上，目前用離線翻譯'),down:checkRow('bad','翻譯連線','連不上，請檢查網路',['重試',refresh])}[A.net]||checkRow('wait','翻譯連線','檢查中…'));
   $('checks').replaceChildren(...rows);
   $('usePack').setAttribute('aria-checked',S.pack);
 
@@ -1029,7 +1040,7 @@ function talkShow(it){
   });
 }
 for(const k of ['from','to']){
-  half(k).querySelector('.mic').onclick=()=>{if(K.free)stopFree();else if(K.on===k){const t=half(k).querySelector('.t').textContent;t?talkDone(k,t):stopTalk()}else ask(k)};
+  half(k).querySelector('.mic').onclick=()=>{if(K.free)stopFree();else if(K.on===k){if(endOne())return;const t=half(k).querySelector('.t').textContent;t?talkDone(k,t):stopTalk()}else ask(k)};
   half(k).querySelector('.pick').onclick=()=>{stopTalk();stopFree();openPick(S.talk[k],false,c=>{setLang(S.talk,k,c);K.rec={k:'talk',from:S.talk.from,to:S.talk.to,at:Date.now(),items:[]};blank('from');blank('to');drawTalk();drawOld()})};
 }
 
@@ -1217,6 +1228,7 @@ function drawOffline(){
   $('offs').replaceChildren(...few.map(row),...(few1.length?[el('h3','下面這些只能「翻成」該語言'),...few1.map(row)]:[]),...(A.moreOff?[]:[button('顯示全部 '+bases.length+' 種',()=>{A.moreOff=true;drawOffline()})]));
 }
 $('useOffline').onclick=()=>{S.offline=!S.offline;save('set',S);drawOffline()};
+$('engOff').lastElementChild.onclick=()=>{S.offline=false;save('set',S);drawPrefs();drawOffline()};
 
 /* ---- 朗讀速度、翻譯服務 ---- */
 const RATES=[[.55,'很慢'],[.8,'稍慢'],[1,'正常'],[1.25,'快']];
@@ -1238,6 +1250,7 @@ function drawPrefs(){
   const own=S.engine!=='free',have=own&&N.hasKey(S.engine);
   $('engNote').textContent=ENG[S.engine]+(own&&paid.why?'（目前：'+paid.why+'）':'');
   $('keyBox').hidden=!own;$('key').placeholder=have?'已儲存。要換再貼新的':'貼上金鑰';$('keySave').textContent=have&&!$('key').value?'刪除':'儲存';
+  $('engOff').hidden=!own||!S.offline||!Offline.have.size;
   const ai=AI[S.engine],how=HOW[S.engine];$('aiHow').hidden=$('aiMore').hidden=!ai;if(!ai)return;
   $('aiHow').firstElementChild.textContent='怎麼連結 '+ai.n;
   const now=S.engine+have;if(howFor!==now){howFor=now;$('aiHow').open=!have} // 存好金鑰就收起來
@@ -1256,7 +1269,7 @@ $('keySave').onclick=async()=>{
   paid.until=0;paid.bad.clear();paid.why='';
   if(!k){drawPrefs();return toast('已刪除金鑰')}
   toast('正在測試…');const t0=Date.now(),o=await tryOfficial('你好','zh-TW','en');drawPrefs();drawBlocks();if(o)N.log('翻譯服務 '+S.engine+' 可以用，'+(Date.now()-t0)+' 毫秒');
-  toast(o?'可以用了：你好 → '+o.t:paid.why||'連不上，請檢查網路');
+  toast(o?'可以用了：你好 → '+o.t:paid.why||paid.miss);
 };
 /* ---- 固定譯名 ---- */
 let glossTo='';
@@ -1285,7 +1298,7 @@ function restore(text){
   let b;try{b=JSON.parse(text)}catch(e){}
   if(b?.app!=='livetranslate'||typeof b.data!=='object')return toast('這不是即時翻譯的備份檔');
   const list=x=>Array.isArray(x)?x:[],ok=i=>i&&typeof i.s==='string'&&typeof i.t==='string',merge=(a,c,id)=>{const seen=new Set(a.map(id));return [...a,...c.filter(x=>!seen.has(id(x)))]};
-  const recs=list(b.data.hist).filter(r=>r&&r.at&&LANGS.some(l=>l[0]===r.to)&&list(r.items).length&&r.items.every(ok)),n0=H.length,f0=F.length;
+  const recs=list(b.data.hist).map(r=>{if(r)delete r.n;return r}).filter(r=>r&&r.at&&LANGS.some(l=>l[0]===r.to)&&list(r.items).length&&r.items.every(ok)),n0=H.length,f0=F.length;
   H=merge(H,recs,r=>r.at+'|'+r.items[0].s).sort((x,y)=>y.at-x.at);keep();
   F=merge(F,list(b.data.fav).filter(ok),i=>i.s+'|'+i.t+'|'+i.to);save('fav',F);
   G=merge(G,list(b.data.gloss).filter(ok),i=>i.s+'|'+i.to);save('gloss',G);
@@ -1366,9 +1379,7 @@ function shared(t){stopAll();closeBig();draft=null;show('text');fill(t);typed()}
 /* ---- 紀錄 ---- */
 /** 字幕視窗也會寫紀錄，回到 App 時重新讀 */
 function syncHist(){
-  let raw;try{raw=localStorage.getItem('hist')}catch(e){return}
-  if(raw===JSON.stringify(H))return;
-  H=load('hist',[]);draft=null;if(!L.on)L.rec=null;if(view==='hist')drawHist();
+  if(pull()&&view==='hist')drawHist();
 }
 function exportHist(){
   const list=histHits();
@@ -1444,7 +1455,7 @@ $('say').onclick=()=>say(result?.t,result?.to);
 $('copy').onclick=()=>{if(result){N.copy(result.t);toast('已複製')}};
 $('share').onclick=()=>{if(result)N.share(result.t)};
 $('start').onclick=()=>{stopVoice();ask('live')};
-$('voice').onclick=()=>{if(V.on){const t=$('q').value.trim();t?voiceDone(t):stopVoice()}else ask('voice')};
+$('voice').onclick=()=>{if(V.on){if(endOne())return;const t=$('q').value.trim();t?voiceDone(t):stopVoice()}else ask('voice')};
 const SIZES=[.8,.9,1,1.15,1.3,1.5,1.75,2];
 const tall={}; // 每種螢幕寬度看過最大的高度；打字時鍵盤會把高度變小，不能算進去
 /** A- A+ 調整整個畫面。放大到按鈕快塞不下時介面就停住，只有譯文的字繼續變大。 */
@@ -1475,7 +1486,7 @@ const O={all:[],full:false};
 // 開頭那句和份數的寫法；其他語言用翻譯的
 const ORDER={ja:['注文をお願いします。',(s,n)=>s+'　'+n+(n<10?'つ':'個')],ko:['주문할게요.',(s,n)=>s+' '+n+'개'],en:["I'd like to order:",(s,n)=>n+' × '+s],'zh-CN':['我要点这些：',(s,n)=>s+' '+n+' 份'],'zh-TW':['我要點這些：',(s,n)=>s+' '+n+' 份']};
 const cash=(v,cur)=>v.toLocaleString('en-US',{maximumFractionDigits:2})+(CNAME[cur]?' '+CNAME[cur]:'')+(twd(v,cur)?'（約 NT$'+twd(v,cur).toLocaleString('en-US')+'）':'');
-const dishName=d=>d.b.t.replace(MONEY,' ').replace(/[(（][^)）]*[)）]\s*$/,'').replace(/\s+/g,' ').trim()||d.b.t;
+const dishName=d=>d.b.t.replace(MONEY,' ').replace(/[(（]\s*(?:含稅|未稅|稅前|稅後|含税|税込み?|税抜き?|(?:incl|excl|with|tax)[^)）]*)?\s*[)）]/gi,' ').replace(/\s+/g,' ').trim()||d.b.t;
 function drawOrder(){
   const list=O.full?O.all:O.all.filter(d=>d.v||d.b.n),rest=O.all.length-list.length;
   $('orderList').replaceChildren(...list.map(d=>{
