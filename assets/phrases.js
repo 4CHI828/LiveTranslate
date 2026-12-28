@@ -258,11 +258,8 @@ No entry,Do not enter|禁止進入
 Do not touch|請勿觸摸
 Staff only|閒人勿進
 Soup of the day|今日例湯
-Rare|三分熟以下
 Medium rare|三到四分熟
-Medium|五分熟
 Medium well|七分熟
-Well done|全熟
 Cash only|只收現金
 Closed|休息中
 Open|營業中

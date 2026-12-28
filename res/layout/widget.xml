@@ -1,0 +1,18 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:background="@drawable/w_back" android:padding="6dp" android:theme="@android:style/Theme.DeviceDefault">
+    <LinearLayout android:id="@+id/w_text" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:background="?android:attr/selectableItemBackground" android:contentDescription="@string/sc_text">
+        <ImageView android:layout_width="28dp" android:layout_height="28dp" android:src="@drawable/qs_text" android:importantForAccessibility="no" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="@string/sc_text" android:textColor="#FFFFFF" android:textSize="12sp" android:maxLines="1" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/w_photo" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:background="?android:attr/selectableItemBackground" android:contentDescription="@string/sc_photo">
+        <ImageView android:layout_width="28dp" android:layout_height="28dp" android:src="@drawable/qs_photo" android:importantForAccessibility="no" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="@string/sc_photo" android:textColor="#FFFFFF" android:textSize="12sp" android:maxLines="1" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/w_voice" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:background="?android:attr/selectableItemBackground" android:contentDescription="@string/sc_voice">
+        <ImageView android:layout_width="28dp" android:layout_height="28dp" android:src="@drawable/qs_voice" android:importantForAccessibility="no" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="@string/sc_voice" android:textColor="#FFFFFF" android:textSize="12sp" android:maxLines="1" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/w_talk" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:background="?android:attr/selectableItemBackground" android:contentDescription="@string/sc_talk">
+        <ImageView android:layout_width="28dp" android:layout_height="28dp" android:src="@drawable/qs_talk" android:importantForAccessibility="no" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="@string/sc_talk" android:textColor="#FFFFFF" android:textSize="12sp" android:maxLines="1" />
+    </LinearLayout>
+</LinearLayout>

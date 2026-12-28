@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>翻譯對話 Translate</title>
+<style>
+:root{--ground:#eaf1f9;--paper:#fff;--ink:#14181d;--soft:#55606e;--line:#d5e0ec;--sign:#0059b3;--go:#ffd400;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--ground:#0e1824;--paper:#182635;--ink:#f2f6fa;--soft:#a5b2c1;--line:#2a3b4d;--sign:#004b98}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;height:100dvh;background:var(--ground);color:var(--ink);font:17px/1.5 system-ui,"Noto Sans CJK TC","Noto Sans JP",sans-serif}
+header{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
+select{flex:1;min-width:0;min-height:48px;border:0;border-radius:14px;background:var(--paper);color:var(--ink);font:inherit;font-weight:700;padding:0 12px}
+#say{min-height:48px;min-width:48px;border-radius:14px;background:var(--paper);color:var(--ink)}
+#say[aria-pressed=true]{background:var(--sign);color:#fff}
+button{border:0;font:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+#note{margin:0 14px 8px;padding:8px 14px;border-radius:12px;background:var(--go);color:#14181d;font-weight:700}
+#note[hidden]{display:none}
+#log{flex:1;overflow:auto;padding:4px 14px 12px;display:flex;flex-direction:column;gap:10px}
+#log p{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.it{max-width:88%;padding:12px 16px;border-radius:18px;background:var(--sign);color:#fff;align-self:flex-start;text-align:start}
+.it .t{font-size:22px;line-height:1.4;font-weight:700}
+.it .s{font-size:15px;opacity:.85;margin-top:4px!important}
+.me{align-self:flex-end;background:var(--paper);color:var(--ink)}
+.me .t{font-size:18px;font-weight:400}
+form{display:flex;gap:8px;align-items:flex-end;padding:10px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+textarea{flex:1;min-height:52px;max-height:30vh;resize:none;border:0;border-radius:16px;background:var(--paper);color:var(--ink);font:inherit;padding:13px 16px;field-sizing:content}
+#send{min-height:52px;padding:0 20px;border-radius:16px;background:var(--go);color:#14181d;font-weight:700}
+#send:disabled{opacity:.5}
+</style>
+</head>
+<body>
+<header><select id="lang" aria-label="Language"></select><button id="say" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg></button></header>
+<p id="note" role="status"></p>
+<main id="log" role="log"></main>
+<form id="f"><textarea id="q" rows="1" maxlength="1000"></textarea><button id="send"></button></form>
+<script>
+'use strict';
+const $=i=>document.getElementById(i);
+// 語言：代碼|名稱|朗讀代碼|打字提示|送出|連線中|等對方|已結束|斷線重連|朗讀
+const L=`en|English|en-US|Type a message|Send|Connecting…|Waiting for the other person…|This conversation has ended|Reconnecting…|Read aloud
+ja|日本語|ja-JP|メッセージを入力|送信|接続しています…|相手を待っています…|会話は終了しました|再接続しています…|読み上げ
+ko|한국어|ko-KR|메시지 입력|보내기|연결 중…|상대방을 기다리는 중…|대화가 끝났습니다|다시 연결 중…|소리 내어 읽기
+zh-TW|繁體中文|zh-TW|輸入訊息|送出|連線中…|等對方加入…|對話已經結束|重新連線中…|朗讀
+zh-CN|简体中文|zh-CN|输入消息|发送|连接中…|等待对方加入…|对话已结束|正在重新连接…|朗读
+th|ไทย|th-TH|พิมพ์ข้อความ|ส่ง|กำลังเชื่อมต่อ…|กำลังรออีกฝ่าย…|การสนทนาสิ้นสุดแล้ว|กำลังเชื่อมต่อใหม่…|อ่านออกเสียง
+vi|Tiếng Việt|vi-VN|Nhập tin nhắn|Gửi|Đang kết nối…|Đang chờ người kia…|Cuộc trò chuyện đã kết thúc|Đang kết nối lại…|Đọc to
+id|Indonesia|id-ID|Ketik pesan|Kirim|Menghubungkan…|Menunggu lawan bicara…|Percakapan telah berakhir|Menghubungkan ulang…|Bacakan
+fr|Français|fr-FR|Écrire un message|Envoyer|Connexion…|En attente de l’autre personne…|La conversation est terminée|Reconnexion…|Lire à voix haute
+de|Deutsch|de-DE|Nachricht eingeben|Senden|Verbinden…|Warten auf die andere Person…|Das Gespräch ist beendet|Verbindung wird wiederhergestellt…|Vorlesen
+es|Español|es-ES|Escribe un mensaje|Enviar|Conectando…|Esperando a la otra persona…|La conversación ha terminado|Reconectando…|Leer en voz alta
+it|Italiano|it-IT|Scrivi un messaggio|Invia|Connessione…|In attesa dell’altra persona…|La conversazione è terminata|Riconnessione…|Leggi ad alta voce
+pt|Português|pt-BR|Digite uma mensagem|Enviar|Conectando…|Aguardando a outra pessoa…|A conversa terminou|Reconectando…|Ler em voz alta
+ru|Русский|ru-RU|Введите сообщение|Отправить|Подключение…|Ждём собеседника…|Разговор завершён|Переподключение…|Читать вслух
+ar|العربية|ar-SA|اكتب رسالة|إرسال|جارٍ الاتصال…|في انتظار الطرف الآخر…|انتهت المحادثة|إعادة الاتصال…|قراءة بصوت عالٍ
+hi|हिन्दी|hi-IN|संदेश लिखें|भेजें|कनेक्ट हो रहा है…|दूसरे व्यक्ति की प्रतीक्षा…|बातचीत समाप्त हो गई|फिर से कनेक्ट हो रहा है…|ज़ोर से पढ़ें`.split('\n').map(l=>l.split('|'));
+const Q=new URLSearchParams(location.hash.slice(1)),room=Q.get('r')||'',mem={get:k=>{try{return sessionStorage.getItem(k)}catch(e){}},set:(k,v)=>{try{sessionStorage.setItem(k,v)}catch(e){}}};
+const guess=()=>{for(const n of navigator.languages||['en']){const l=/^zh-(hans|cn|sg)/i.test(n)?'zh-CN':/^zh/i.test(n)?'zh-TW':n.split('-')[0];if(L.some(x=>x[0]===l))return l}return 'en'};
+const picked=[mem.get('lang'),Q.get('l')].find(l=>L.some(x=>x[0]===l)),own=guess();
+// 手機本身的語言最準；手機是英文時才用邀請的人選的
+let lang=mem.get('lang')||(own!=='en'?own:picked||'en'),me=mem.get('me')||Math.random().toString(36).slice(2,10),key,ws,state=5,tries=0,ended=false,wait=[],shown=new Set();
+mem.set('me',me);
+const T=i=>(L.find(x=>x[0]===lang)||L[0])[i];
+$('lang').append(...L.map(x=>new Option(x[1],x[0])));
+function text(){$('lang').value=lang;document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';$('q').placeholder=T(3);$('q').setAttribute('aria-label',T(3));$('send').textContent=T(4);$('say').setAttribute('aria-label',T(9));note()}
+function note(){$('note').hidden=!state;if(state)$('note').textContent=T(state);$('send').disabled=ended}
+const un=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),b64=b=>{let s='';for(const x of new Uint8Array(b))s+=String.fromCharCode(x);return btoa(s)};
+async function seal(o){const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(o))));const a=new Uint8Array(12+c.length);a.set(iv);a.set(c,12);return b64(a)}
+async function open_(s){const a=un(s);return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:a.slice(0,12)},key,a.slice(12))))}
+let out=Promise.resolve();
+const send=o=>out=out.then(async()=>{const m=await seal(o);if(ws?.readyState===1)ws.send(m)});
+function row(t,s,mine){
+  const d=document.createElement('div');d.className='it'+(mine?' me':'');
+  for(const [c,x] of [['t',t],['s',s]])if(x){const p=document.createElement('p');p.className=c;p.dir='auto';p.textContent=x;d.append(p)}
+  $('log').append(d);$('log').scrollTop=$('log').scrollHeight;return d;
+}
+function show(it,quiet){
+  if(shown.has(it.id))return;shown.add(it.id);
+  if(it.by===me)return row(it.s,'',true); // 重新整理後，把自己說過的補回來
+  const t=it.from===lang?it.s:it.t[lang];if(!t)return;
+  row(t,it.from===lang?'':it.s);
+  if(!quiet&&$('say').getAttribute('aria-pressed')==='true'){const u=new SpeechSynthesisUtterance(t);u.lang=T(2);speechSynthesis.speak(u)}
+}
+function hello(){send({k:'hi',by:me,lang})}
+function bye(){ended=true;state=7;note();ws?.close()}
+function connect(){
+  if(ended)return;
+  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/r/'+room);
+  ws.onopen=()=>{tries=0;state=6;note();hello();for(const m of wait)send(m)};
+  ws.onmessage=async({data})=>{
+    if(data==='pong')return;
+    if(data[0]==='{'){if(JSON.parse(data).n<2){state=6;note()}return}
+    let m;try{m=await open_(data)}catch(e){return} // 鑰匙不對的訊息
+    if(m.k==='bye')return bye();
+    if(m.k==='on'||m.k==='it'||m.k==='old'&&m.to===me){state=0;note()}
+    if(m.k==='on'){hello();for(const w of wait)send(w)} // 對方斷線時送出的，再送一次
+    if(m.k==='it'){wait=wait.filter(w=>w.id!==m.id);show(m)}
+    if(m.k==='old'&&m.to===me)m.its.forEach(i=>show(i,true));
+  };
+  ws.onclose=e=>{if(ended)return;if(e.code===4000||e.code===4001)return bye();state=8;note();setTimeout(connect,Math.min(15000,500*2**tries++))};
+}
+setInterval(()=>{if(ws?.readyState===1)ws.send('ping')},25000);
+$('lang').onchange=()=>{lang=$('lang').value;mem.set('lang',lang);text();hello()};
+$('say').onclick=()=>{const on=$('say').getAttribute('aria-pressed')!=='true';$('say').setAttribute('aria-pressed',on);if(on)speechSynthesis.speak(new SpeechSynthesisUtterance(''));else speechSynthesis.cancel()}; // 手機要按過才准出聲
+$('f').onsubmit=e=>{
+  e.preventDefault();const s=$('q').value.trim();if(!s||ended)return;
+  const m={k:'say',id:me+Date.now(),by:me,lang,s};shown.add(m.id);wait.push(m);row(s,'',true);send(m);$('q').value='';
+};
+$('q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(pointer:fine)').matches){e.preventDefault();$('f').requestSubmit()}};
+addEventListener('hashchange',()=>location.reload());
+(async()=>{
+  text();
+  if(!/^[A-Za-z0-9_-]{22}$/.test(room)||!Q.get('k'))return bye();
+  try{key=await crypto.subtle.importKey('raw',un(Q.get('k')),'AES-GCM',false,['encrypt','decrypt'])}catch(e){return bye()}
+  connect();
+})();
+</script>
+</body>
+</html>

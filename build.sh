@@ -18,8 +18,9 @@ make() { # $1 是 full 或 lite，$2 是檔名
   local ED=$1 APK="build/$2-v$VER.apk" W="build/$1" SPEECH=()
   [ "$ED" = full ] && SPEECH=(libs/sherpa-onnx-asr.jar)
   rm -rf "$W" && mkdir -p "$W/classes"
+  mkdir -p "$W/gen" && aapt package -f -m -J "$W/gen" -M AndroidManifest.xml -S res -I "$JAR"
   # 精簡版編譯時沒有引擎的 jar：有別的檔案不小心用到，這裡就會失敗
-  if ! javac -nowarn -encoding UTF-8 -source 8 -target 8 -bootclasspath "$JAR" -cp "${SPEECH[0]:-/nonexistent}" -d "$W/classes" $(find src "$ED" -name '*.java') > "$W/javac.log" 2>&1; then
+  if ! javac -nowarn -encoding UTF-8 -source 8 -target 8 -bootclasspath "$JAR" -cp "${SPEECH[0]:-/nonexistent}" -d "$W/classes" $(find src "$ED" "$W/gen" -name '*.java') > "$W/javac.log" 2>&1; then
     cat "$W/javac.log"
     echo "Java 編譯失敗（$ED）"
     exit 1

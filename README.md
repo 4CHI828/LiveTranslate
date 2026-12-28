@@ -27,6 +27,10 @@ Android 翻譯 App（Android 8 以上，64 位元手機），支援 114 種語�
 - **點餐單**：拍菜單翻好後，勾要點的和份數，自動加總並換算台幣，再放大原文給店員看或唸出來。
 - **螢幕翻譯**：懸浮按鈕，在任何 App 上翻譯目前的畫面，點上面的字能看原文、朗讀和複製。
 - **即時字幕**：浮在影片或直播上面，翻譯手機播放的聲音或麥克風聽到的聲音。字幕框可以拖曳、調高度和字體。
+- **旅伴同步對話**：對方掃 QR code 用網頁加入，經過 `relay/`（Cloudflare Workers）轉送；自己改版要部署一份，把網址填進 `assets/more.js` 的 `RELAY`。文字端對端加密。
+- **翻譯文件**：PDF、Word（.docx）、純文字。
+- **菜單說明**：用你連結的 AI 說明料理和可能的過敏原。
+- **複習收藏**、**桌面小工具**、**快速設定按鈕**。
 - **離線語音模型**（完整版）：快速模型聽中文、粵語、英文、日文、韓文；多語言模型聽 28 種語言，會加標點，但比較慢，使用時約需 2 GB 記憶體。
 - **離線翻譯**：下載語言後沒網路也能翻，共 28 種（其中 17 種只能「翻成」該語言）。
 - **AI 翻譯**：可以連結 ChatGPT、Claude 或 Gemini，用你自己申請的金鑰。申請步驟寫在 App 的「設定 → 翻譯服務」和[說明網頁](https://4chi828.github.io/LiveTranslate/#ai)。
@@ -109,7 +113,7 @@ ANDROID_JAR=/路徑/android-34/android.jar ./build.sh
 - 認字模型 PP-OCRv6 small、PP-OCRv5 mobile（Baidu PaddleOCR，經 RapidOCR 轉檔），Apache-2.0
 - onnxruntime-web 1.31.1（Microsoft），MIT
 - fxtranslate 0.5.1（離線翻譯引擎），MPL-2.0；翻譯模型 Mozilla Firefox Translations，MPL-2.0，使用時才下載
-- sherpa-onnx 2.0.4（離線語音辨識），Apache-2.0；SenseVoice 模型依 FunASR 模型授權，Qwen3-ASR 0.6B 模型 Apache-2.0，都是使用時才下載
+- sherpa-onnx 2.0.4（離線語音辨識），Apache-2.0；QR code 用 qrcode-generator（MIT），SenseVoice 模型依 FunASR 模型授權，Qwen3-ASR 0.6B 模型 Apache-2.0，都是使用時才下載
 - Silero VAD（人聲偵測），MIT
 - 簡繁轉換字典 OpenCC，Apache-2.0
 - Overpass 字型，SIL OFL 1.1

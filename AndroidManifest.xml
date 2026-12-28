@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.chi828.livetranslate"
-    android:versionCode="12"
-    android:versionName="1.0.11">
+    android:versionCode="13"
+    android:versionName="1.0.12">
 
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.INTERNET" />
@@ -63,6 +63,38 @@
             android:name=".DownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <!-- 下拉的快速設定面板 -->
+        <service
+            android:name=".GoTile$Voice"
+            android:exported="true"
+            android:icon="@drawable/qs_voice"
+            android:label="@string/sc_voice"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service
+            android:name=".GoTile$Photo"
+            android:exported="true"
+            android:icon="@drawable/qs_photo"
+            android:label="@string/sc_photo"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service
+            android:name=".GoTile$Talk"
+            android:exported="true"
+            android:icon="@drawable/qs_talk"
+            android:label="@string/sc_talk"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <receiver
+            android:name=".QuickWidget"
+            android:exported="false"
+            android:label="@string/app_name">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget" />
+        </receiver>
         <!-- 只給相機 App 寫入剛拍的那一張、系統安裝程式讀更新檔 -->
         <provider
             android:name=".PhotoProvider"

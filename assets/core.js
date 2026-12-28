@@ -1,7 +1,7 @@
 'use strict';
 /* App 畫面（index.html）和懸浮視窗（overlay.html）共用：語言、儲存、翻譯、麥克風、匯率。
    N 是 Android 提供的功能（Core.java）。每個畫面要自己定義 toast()。 */
-const VERSION='1.0.11';
+const VERSION='1.0.12';
 addEventListener('error',e=>N.log('畫面錯誤：'+e.message+' '+(e.filename||'').split('/').pop()+':'+e.lineno));
 addEventListener('unhandledrejection',e=>N.log('畫面錯誤：'+(e.reason?.message||e.reason)));
 const $=id=>document.getElementById(id);
@@ -174,7 +174,7 @@ async function cached(q,from,to,draft){
   const by=draft?'free':S.engine||'free',k=[by,S.offline,from,to,q].join('\n'),m=memo.get(k);
   if(m){memo.delete(k);memo.set(k,m);return {...m}}
   const o=await anyTranslate(q,from,to,draft);
-  if(o.by===by){memo.set(k,{...o});if(memo.size>300)memo.delete(memo.keys().next().value)}
+  if(o.by===by||o.local&&S.offline){memo.set(k,{...o});if(memo.size>300)memo.delete(memo.keys().next().value)}
   return o;
 }
 const bare=t=>t.replace(/（約 NT\$[^）]*）$/,''); // 照片的譯文後面會附台幣，拿來重用時去掉

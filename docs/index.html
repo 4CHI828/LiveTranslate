@@ -106,7 +106,7 @@ footer p{max-width:none;margin-bottom:6px}
     <h1>即時翻譯-奇奇828</h1>
     <p>打字、說話、拍照都能翻，也能一邊聽一邊翻。支援 114 種語言，下載後沒網路也能用。</p>
     <a class="get" id="dl" href="https://github.com/4CHI828/LiveTranslate/releases/latest">下載 App<small id="sz">約 41.5 MB</small></a>
-    <p class="soft">最新版本 <span id="ver">v1.0.11</span>，Android 8 以上的手機和平板。免費，沒有廣告，不用註冊。<a href="https://github.com/4CHI828/LiveTranslate/releases">所有版本</a></p>
+    <p class="soft">最新版本 <span id="ver">v1.0.12</span>，Android 8 以上的手機和平板。免費，沒有廣告，不用註冊。<a href="https://github.com/4CHI828/LiveTranslate/releases">所有版本</a></p>
     <p class="soft">不需要離線語音模型的話，也有比較小的<a id="dl2" href="https://github.com/4CHI828/LiveTranslate/releases/latest">精簡版</a>。<a href="#ears">兩個版本差在哪裡</a></p>
   </div>
   <div>
@@ -158,7 +158,7 @@ footer p{max-width:none;margin-bottom:6px}
     <p>譯文直接蓋在照片上，外幣價格旁邊會標出大約多少台幣。</p>
     <ul>
       <li>按「拍照」拍一張，或從「相簿」選。靠近一點、拍正，認得比較準。</li>
-      <li>點照片可以放大，用兩指縮放。再點照片上的字，就能看原文、聽發音或複製。店名和地址可以按「地圖」直接找位置。</li>
+      <li>點照片可以放大，用兩指縮放。再點照片上的字，就能看原文、聽發音或複製。店名和地址可以按「地圖」直接找位置；菜名按「這是什麼」，會說明是什麼料理和可能的過敏原（要先連結 AI）。</li>
       <li>「看原圖」可以跟原文對照。</li>
       <li>「分享圖片」把翻好的菜單傳給同行的人。</li>
       <li>照片裡有價錢時會出現「點餐」：選好要點的和份數，會算出大約多少台幣，再按「給店員看」放大原文。價錢是從照片認出來的，點餐前請對一下菜單。</li>
@@ -228,7 +228,7 @@ footer p{max-width:none;margin-bottom:6px}
       <li>點譯文會放到全螢幕，可以按「轉向」給對面的人看。</li>
       <li>右上角可以搜尋，中文、外文都找得到。</li>
       <li>在「我的」加入自己常說的中文句子，換任何語言都會自動翻好。</li>
-      <li>翻譯後按星號，會收進「收藏」。</li>
+      <li>翻譯後按星號，會收進「收藏」。在「收藏」按「複習收藏」，會變成卡片讓你練習；記得的過幾天再出現，忘記的馬上再練。</li>
     </ul>
   </div>
   <img class="phone" loading="lazy" src="img/phrase.webp" width="786" height="1600" alt="常用句的餐廳分類，中文下面是日文">
@@ -243,6 +243,7 @@ footer p{max-width:none;margin-bottom:6px}
       <li>「確認意思」會把譯文翻回來，看看有沒有翻錯。</li>
       <li>一次最多 20,000 字。</li>
       <li>在別的 App 反白文字，選單裡選「翻譯」，就會帶過來。</li>
+        <li>按「檔案」可以翻譯 PDF、Word（.docx）和純文字檔。Word 和純文字翻好後能存成新檔，也可以附上原文；PDF 一頁一頁翻，譯文蓋在頁面上。</li>
     </ul>
     <p>平板橫放時，原文和譯文會左右並排。</p>
   </div>
@@ -274,6 +275,17 @@ footer p{max-width:none;margin-bottom:6px}
       <tr><th>把譯文唸出來</th><td data-k="先下載">語音套件的「唸」</td><td data-k="支援">看手機的朗讀引擎</td></tr>
     </tbody>
   </table></div>
+</section>
+
+<section id="room">
+  <h2>旅伴同步對話</h2>
+  <p>對方用自己的手機看譯文、打字，不用安裝 App，也不用共用一支手機。最多 9 個人加入，每個人可以選不同的語言。</p>
+  <ol>
+    <li>打開「雙人對話」，按「邀請」，請對方用相機掃 QR code。</li>
+    <li>你說話或打字，對方的手機會馬上出現他的語言；他打的字會翻成中文給你，也會唸出來。</li>
+    <li>說完按「結束」，對方的網頁就會關閉。</li>
+  </ol>
+  <p>兩邊都要有網路。文字先在手機上加密才傳出去，轉送服務看不到內容，也不儲存；翻譯時還是會送到你用的翻譯服務。QR code 和連結不要貼到公開的地方。</p>
 </section>
 
 <section id="ears">
@@ -382,7 +394,7 @@ footer p{max-width:none;margin-bottom:6px}
     <li><b>聲音：</b>由手機的語音辨識服務處理，可能會傳到它的伺服器。用離線語音模型時，聲音不會離開手機。</li>
     <li><b>照片和螢幕畫面：</b>認字在手機上完成，圖不會上傳，也不會存進相簿。拍照翻譯的照片會留在 App 裡，最多 40 張，讓你從紀錄再打開；刪掉那筆紀錄就一起刪除，也可以在「設定 → 拍照認字」關掉。按「地圖」時，那句原文會交給你手機上的地圖 App。</li>
     <li><b>紀錄、收藏和金鑰：</b>只存在手機裡，不會跟著 Android 的自動備份傳到雲端。換手機要用「備份還原」帶走。金鑰有加密，也不會放進備份檔。</li>
-    <li>App 另外會連到 GitHub 查新版、連到匯率網站查匯率。</li>
+    <li>App 另外會連到 GitHub 查新版、連到匯率網站查匯率。用旅伴同步對話時，加密過的文字會經過奇奇828 架在 Cloudflare 的轉送服務。按「這是什麼」時，菜名會送到你連結的 AI。</li>
   </ul>
 </section>
 

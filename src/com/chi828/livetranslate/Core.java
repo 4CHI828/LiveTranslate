@@ -174,7 +174,8 @@ class Core extends ContextWrapper implements RecognitionListener {
         String type = path.endsWith("js") ? "text/javascript" : path.endsWith(".wasm") ? "application/wasm" : path.endsWith(".jpg") ? "image/jpeg"
                 : path.endsWith(".txt") ? "text/plain" : "application/octet-stream";
         try {
-            InputStream in = path.equals("/photo.jpg") ? new FileInputStream(new File(getCacheDir(), "photo.jpg"))
+            InputStream in = path.equals("/doc.bin") ? new FileInputStream(new File(getCacheDir(), "doc.bin"))
+                    : path.equals("/photo.jpg") ? new FileInputStream(new File(getCacheDir(), "photo.jpg"))
                     : path.matches("/photos/\\d+\\.jpg") ? new FileInputStream(new File(photos(), path.substring(8)))
                     : path.startsWith("/model/") && !path.contains("..") ? new FileInputStream(new File(Models.dir(this), path.substring(7)))
                     : getAssets().open(path.substring(1));

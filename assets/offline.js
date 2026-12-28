@@ -61,13 +61,15 @@ const Offline={
   async use(pair){
     await startFx();
     if(this.loaded.includes(pair)){this.loaded=[...this.loaded.filter(p=>p!==pair),pair];return} // 最近用過的放最後
-    while(this.loaded.length>=3)await Fx.call('free',{pair:this.loaded.shift()}); // 每個約 100 MB
+    while(this.loaded.length>=(N.ram?.()>5500?4:3))await Fx.call('free',{pair:this.loaded.shift()}); // 每個約 100 MB；外文和中文互翻要 4 個，少一個的話對話時每次換人都要重新載入
     const f=MODELS[pair].f,part=async k=>{const ps=await Promise.all(f[k].map(p=>bytes('model/'+pair+'/'+p[0]))),o=new Uint8Array(ps.reduce((n,p)=>n+p.length,0));let i=0;for(const p of ps){o.set(p,i);i+=p.length}return o};
     const sv=await part(f.vocab?'vocab':'srcvocab'),tv=f.vocab?sv.slice():await part('trgvocab'),model=await part('model'),lex=await part('lex');
     await Fx.call('load',{pair,model,sv,tv,lex},[model.buffer,sv.buffer,tv.buffer,lex.buffer]);this.loaded.push(pair);
   },
   /** 一次只翻一段，避免同時載入好幾個模型 */
   translate(q,from,to){return this.last=(this.last||Promise.resolve()).catch(()=>{}).then(()=>this.run(q,from,to))},
+  /** 先把模型載入好，第一句才不用等 */
+  warm(from,to){if(this.can('',from,to))this.last=(this.last||Promise.resolve()).then(async()=>{for(const p of this.route(from,to))await this.use(p)}).catch(()=>{})},
   async run(q,from,to){
     const src=from==='auto'?this.guess(q):from;
     if(this.base(src)==='zh'||this.base(to)==='zh')await loadZh();

@@ -8,7 +8,11 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
+import android.database.Cursor;
 import android.graphics.BitmapFactory;
+import android.graphics.pdf.PdfRenderer;
+import android.os.ParcelFileDescriptor;
+import android.provider.OpenableColumns;
 import android.graphics.Matrix;
 import android.media.ExifInterface;
 import android.media.projection.MediaProjectionConfig;
@@ -26,21 +30,26 @@ import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 
 import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 
 /** App 的主畫面。共用功能在 Core，這裡是只有主畫面才做得到的事：要權限、拍照、存檔、接收分享、開懸浮視窗。 */
 public class MainActivity extends Activity {
-    private static final int ASK_MIC = 1, FIX_MIC = 2, CAMERA = 3, GALLERY = 4, SCREEN = 5, SAVE = 6, LOAD = 7, NOTIFY = 8;
+    private static final int ASK_MIC = 1, FIX_MIC = 2, CAMERA = 3, GALLERY = 4, SCREEN = 5, SAVE = 6, LOAD = 7, NOTIFY = 8, DOC = 9;
 
     private static final int SIDE = 2400;
 
     private Core core;
     private Intent incoming;
-    private String overlayMode, saveText;
+    private String overlayMode;
+    private byte[] saveData;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -172,14 +181,81 @@ public class MainActivity extends Activity {
                     }
                 }
             });
-        } else if (code == SAVE) {
+        } else if (code == DOC) readDoc(data.getData());
+        else if (code == SAVE) {
             try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
-                out.write(saveText.getBytes("UTF-8"));
+                out.write(saveData);
+                saveData = null;
                 core.emit("saved", null);
             } catch (IOException | RuntimeException e) {
                 core.emit("saveErr", null);
             }
         }
+    }
+
+    private static final String DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    private static final int DOC_MAX = 60 << 20;
+
+    private File doc() {
+        return new File(getCacheDir(), "doc.bin");
+    }
+
+    private void saveAs(String name, String mime, byte[] data) {
+        saveData = data;
+        try {
+            startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime).putExtra(Intent.EXTRA_TITLE, name), SAVE);
+        } catch (ActivityNotFoundException e) {
+            core.emit("saveErr", null);
+        }
+    }
+
+    /** 文件先複製一份再讀，類型看內容判斷，不看副檔名。 */
+    private void readDoc(final Uri u) {
+        core.net.execute(new Runnable() {
+            @Override
+            public void run() {
+                String name = "文件";
+                try (Cursor c = getContentResolver().query(u, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                    if (c != null && c.moveToFirst() && c.getString(0) != null) name = c.getString(0);
+                } catch (RuntimeException e) {
+                    core.log("讀不到檔名");
+                }
+                byte[] head = new byte[4];
+                try (InputStream in = getContentResolver().openInputStream(u); OutputStream out = new FileOutputStream(doc())) {
+                    byte[] buf = new byte[65536];
+                    long all = 0;
+                    for (int n; (n = in.read(buf)) > 0; all += n) {
+                        if (all < 4) System.arraycopy(buf, 0, head, (int) all, Math.min(n, 4 - (int) all));
+                        out.write(buf, 0, n);
+                        if (all + n > DOC_MAX) {
+                            core.emit("docErr", "檔案太大，最多 60 MB");
+                            return;
+                        }
+                    }
+                } catch (IOException | RuntimeException e) {
+                    core.log("文件打不開：" + e.getClass().getSimpleName());
+                    core.emit("docErr", "檔案打不開");
+                    return;
+                }
+                String kind = head[0] == '%' && head[1] == 'P' && head[2] == 'D' && head[3] == 'F' ? "pdf" : head[0] == 'P' && head[1] == 'K' ? "docx" : "text";
+                int pages = 0;
+                if (kind.equals("pdf")) try (PdfRenderer pdf = new PdfRenderer(ParcelFileDescriptor.open(doc(), ParcelFileDescriptor.MODE_READ_ONLY))) {
+                    pages = pdf.getPageCount();
+                } catch (SecurityException e) {
+                    core.emit("docErr", "這份 PDF 有密碼，打不開");
+                    return;
+                } catch (IOException | RuntimeException e) {
+                    core.emit("docErr", "這份 PDF 壞了，打不開");
+                    return;
+                }
+                core.log("打開文件，" + kind + " " + pages + " 頁");
+                try {
+                    core.emit("doc", new JSONObject().put("name", name).put("kind", kind).put("pages", pages));
+                } catch (JSONException e) {
+                    core.emit("docErr", "檔案打不開");
+                }
+            }
+        });
     }
 
     // ---- 給網頁呼叫 ----
@@ -352,11 +428,50 @@ public class MainActivity extends Activity {
             ui(new Runnable() {
                 @Override
                 public void run() {
-                    saveText = text;
+                    saveAs(name, "text/plain", text.getBytes(StandardCharsets.UTF_8));
+                }
+            });
+        }
+
+        /** 存 Word 檔這類不是文字的內容。 */
+        @JavascriptInterface
+        public void saveBytes(final String name, final String mime, final String base64) {
+            final byte[] b = android.util.Base64.decode(base64, android.util.Base64.DEFAULT);
+            ui(new Runnable() { @Override public void run() { saveAs(name, mime, b); } });
+        }
+
+        /** 選要翻譯的文件，結果用 ev('doc', …) 交給網頁。 */
+        @JavascriptInterface
+        public void openDoc() {
+            ui(new Runnable() {
+                @Override
+                public void run() {
                     try {
-                        startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, name), SAVE);
+                        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                                .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", DOCX, "text/plain"}), DOC);
                     } catch (ActivityNotFoundException e) {
-                        core.emit("saveErr", null);
+                        core.emit("docErr", "手機沒有選檔案的 App");
+                    }
+                }
+            });
+        }
+
+        /** 把 PDF 的某一頁（從 0 開始）畫成圖，接著走拍照翻譯。 */
+        @JavascriptInterface
+        public void pdfPage(final int page) {
+            core.net.execute(new Runnable() {
+                @Override
+                public void run() {
+                    try (PdfRenderer pdf = new PdfRenderer(ParcelFileDescriptor.open(doc(), ParcelFileDescriptor.MODE_READ_ONLY)); PdfRenderer.Page p = pdf.openPage(page)) {
+                        float k = (float) SIDE / Math.max(p.getWidth(), p.getHeight());
+                        Bitmap b = Bitmap.createBitmap(Math.max(1, Math.round(p.getWidth() * k)), Math.max(1, Math.round(p.getHeight() * k)), Bitmap.Config.ARGB_8888);
+                        b.eraseColor(0xffffffff); // PDF 的底是透明的
+                        p.render(b, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                        savePhoto(MainActivity.this, b);
+                        photoDone();
+                    } catch (IOException | RuntimeException | OutOfMemoryError e) {
+                        core.log("PDF 第 " + (page + 1) + " 頁打不開：" + e.getClass().getSimpleName());
+                        core.emit("docErr", "這一頁打不開");
                     }
                 }
             });

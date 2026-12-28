@@ -1,6 +1,8 @@
 <resources>
     <string name="app_name">即時翻譯-奇奇828</string>
     <string name="select_label">翻譯</string>
+    <string name="sc_text">文字翻譯</string>
+    <string name="widget_note">一按就打開文字、拍照、語音翻譯或雙人對話</string>
     <string name="sc_photo">拍照翻譯</string>
     <string name="sc_voice">語音翻譯</string>
     <string name="sc_live">連續翻譯</string>
