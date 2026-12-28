@@ -25,6 +25,8 @@ import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 
+import org.json.JSONArray;
+
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -397,17 +399,20 @@ public class MainActivity extends Activity {
                         final File apk = PhotoProvider.update(MainActivity.this);
                         apk.delete();
                         Models.fetch(url, apk, 0, new Models.Progress() {
-                            int last = -1;
+                            long last;
 
                             @Override
                             public void on(long done, long total) {
-                                int pct = total > 0 ? (int) (done * 100 / total) : 0;
-                                if (pct != last) core.emit("update", last = pct);
+                                long now = SystemClock.elapsedRealtime();
+                                if (now - last < 300 && done != total) return;
+                                last = now;
+                                core.emit("update", new JSONArray().put(done).put(total)); // 速度在畫面那邊算
                             }
                         });
                         core.emit("update", 100);
                         core.open(new Intent(Intent.ACTION_VIEW).setDataAndType(PhotoProvider.UPDATE, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
                     } catch (IOException e) {
+                        core.log("更新下載失敗：" + e.getMessage());
                         core.emit("update", -1);
                     }
                 }

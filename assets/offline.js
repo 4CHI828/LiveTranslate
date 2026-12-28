@@ -55,7 +55,7 @@ function startFx(){
 const Offline={
   have:new Set(),loaded:[],
   base:c=>({'zh-TW':'zh','zh-CN':'zh'}[c]||c),
-  guess:q=>/[\u3040-\u30ff]/.test(q)?'ja':/[\uac00-\ud7af]/.test(q)?'ko':/[\u4e00-\u9fff]/.test(q)?'zh-TW':/[\u0400-\u04ff]/.test(q)?'ru':/[\u0600-\u06ff]/.test(q)?'ar':/[\u0e00-\u0e7f]/.test(q)?'th':/[\u0900-\u097f]/.test(q)?'hi':/[\u0370-\u03ff]/.test(q)?'el':'en',
+  guess:q=>/[\u4e00-\u9fff]/.test(q)&&!/[\u3040-\u30ff\uac00-\ud7af]/.test(q)&&jaOnly(q)?'ja':/[\u3040-\u30ff]/.test(q)?'ja':/[\uac00-\ud7af]/.test(q)?'ko':/[\u4e00-\u9fff]/.test(q)?'zh-TW':/[\u0400-\u04ff]/.test(q)?'ru':/[\u0600-\u06ff]/.test(q)?'ar':/[\u0e00-\u0e7f]/.test(q)?'th':/[\u0900-\u097f]/.test(q)?'hi':/[\u0370-\u03ff]/.test(q)?'el':latin(q),
   route(from,to){const a=this.base(from),b=this.base(to);return a===b?[]:a==='en'?['en-'+b]:b==='en'?[a+'-en']:[a+'-en','en-'+b]},
   can(q,from,to){return this.have.size>0&&this.route(from==='auto'?this.guess(q):from,to).every(p=>this.have.has(p))},
   async use(pair){
@@ -77,11 +77,13 @@ const Offline={
       const s=t&&way.length&&shortOf(t,this.base(src),this.base(to));
       if(s?.t){out.push(to==='zh-CN'?Zh.t2s(s.t):s.t);continue}
       if(s){t=s.en;way=way.slice(1)}
-      else if(t&&this.base(src)==='zh')t=Zh.t2s(t);
+      const plain=!/[\p{P}\p{S}]$/u.test(t);
+      if(!s&&t)t=forModel(t,this.base(src));
       if(t)for(const p of way){await this.use(p);t=await Fx.call('run',{pair:p,text:t})}
+      t=t.replace(/<0x[0-9A-F]{2}>/g,'').trim();if(plain&&t.length>1)t=t.replace(/([^.。])[.。]$/,'$1'); // 模型吐出的亂碼、自己補的句點
       if(this.base(to)==='zh'){
         t=t.replace(/([\u4e00-\u9fff」』）])\s*([,?!:;])\s*/g,(m,a,b)=>a+{',':'，','?':'？','!':'！',':':'：',';':'；'}[b]);
-        if(to==='zh-TW')t=Zh.s2t(t);
+        if(to==='zh-TW')t=Zh.s2t(t).replace(/公交車/g,'公車').replace(/早上好/g,'早安').replace(/地鐵站/g,'捷運站');
       }
       out.push(t);
     }

@@ -223,6 +223,7 @@ body.live #langs #swap{background:#fff;color:var(--sign)}
 .pk.top{min-height:40px}
 .pk .have{color:var(--ink)}
 .off{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;min-height:62px;border-bottom:1px solid var(--line)}
+.up{display:grid;grid-template-columns:1fr auto;gap:8px 12px;padding:12px 0;font-size:15px;font-variant-numeric:tabular-nums;border-bottom:1px solid var(--line)}.up[hidden]{display:none}.up i{grid-column:1/-1;height:8px;border-radius:4px;background:linear-gradient(var(--mark),var(--mark)) 0/var(--p,0%) 100% no-repeat var(--ground)}
 .off small{display:block;color:var(--soft);font-size:14px}
 #testNote{margin-top:16px!important}#testBar{display:flex;gap:8px;margin:10px 0}#testBar button{flex:1;min-height:54px;border-radius:16px}
 #glossForm{display:grid;gap:8px;margin-bottom:12px}#glossForm .plain{min-height:50px;border-radius:15px;padding:0 16px;justify-content:space-between;width:100%}#glossForm .act{min-height:54px;border-radius:16px}
@@ -351,7 +352,7 @@ body{zoom:var(--u,1)}#zoom{zoom:calc(1/var(--u,1))}#zoomInfo,#zoomClose{zoom:var
   <section data-b="ears" hidden><h2>離線語音模型</h2><p id="earsNote">一直聽不會中斷，每句之間不漏字，也能自動分辨是誰在說哪種語言。手機的語音辨識不能用時，語音翻譯和雙人對話也會改用它。</p>
   <button id="useEars" class="sw" role="switch">連續翻譯用離線語音模型聽<i></i></button><div id="earsRow"></div>
   <div id="earsPick" hidden><h3>中文、粵語、英文、日文、韓文用哪個聽</h3><div class="seg" role="radiogroup" aria-label="中文、粵語、英文、日文、韓文用哪個模型"></div><p>其他語言和「自動偵測」一律用多語言模型。</p></div>
-  <details id="earsMore"><summary>兩個模型差在哪裡</summary><p></p><p></p><p></p></details><div id="edition"></div></section>
+  <details id="earsMore"><summary>兩個模型差在哪裡</summary><p></p><p></p><p></p></details><div id="edition"></div><div id="edUp" class="up" hidden></div></section>
   <section data-b="packs" hidden><h2>語音套件</h2><p>「聽」是語音辨識，「唸」是朗讀。下載後聽和唸不用連網，翻譯還是要連網。</p>
   <button id="usePack" class="sw" role="switch">優先用已下載的套件聽<i></i></button>
   <div id="packs"></div></section>
@@ -509,7 +510,7 @@ const typeSoon=()=>{clearTimeout(typeT);typeT=setTimeout(typed,saving($('q').val
 /* ---- 麥克風權限 ---- */
 let want='live';
 // 聽、放大給人看、下載模型的時候不要讓螢幕關掉
-const awake=()=>App.awake(L.on||V.on||!!K.on||K.free||!$('big').hidden||Object.keys(D.dl).length>0);
+const awake=()=>App.awake(L.on||V.on||!!K.on||K.free||!$('big').hidden||UP.on||Object.keys(D.dl).length>0);
 const ask=w=>{want=w;App.askMic()};
 const busy=()=>V.on||K.on||(L.on&&!L.speaking);
 const again=()=>K.on?setTimeout(()=>K.on&&mic(S.talk[K.on]),150):V.on?setTimeout(()=>V.on&&mic(V.from),150):listen(150);
@@ -1016,7 +1017,7 @@ function stopFree(){if(!K.free)return;K.free=false;N.hearDrop();awake();drawTalk
 const freeLevel=x=>{$('free').style.boxShadow=`inset ${Math.round(x*$('free').offsetWidth)}px 0 0 #14181d22`};
 function freeHeard(d){
   if(!d.s)return;
-  const id=c=>c==='yue'?'zh':c,by=c=>['from','to'].find(k=>freeSide(k)===c),k=d.lang&&by(id(d.lang))||by(Offline.base(Offline.guess(d.s)));
+  const id=c=>c==='yue'?'zh':c,by=c=>['from','to'].find(k=>freeSide(k)===c),k=d.lang&&by(id(d.lang))||by(Offline.base(Offline.guess(d.s)).replace(/^(vi|fr|de|es|it|pt)$/,'en')); // 用英文字母的語言算同一邊
   if(!k)return; // 不是這兩種語言，多半是雜音
   if(!K.now){K.now=true;drawOld();blank(k==='from'?'to':'from')}
   const t=hearText(d.s,S.talk[k]);
@@ -1387,7 +1388,7 @@ const REPO='4CHI828/LiveTranslate',U={at:0,url:'',other:'',ver:'',state:''},EDIT
 async function swapEdition(){
   if(!U.other){U.at=0;await checkUpdate()}
   if(!U.other)return toast(/GitHub/.test(U.state)?'連不上 GitHub，請稍後再試':'GitHub 上還沒有另一個版本的檔案');
-  App.update(U.other);toast('開始下載，好了會打開安裝畫面');
+  startUpdate(U.other);
 }
 const newer=(a,b)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);for(let i=0;i<3;i++)if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);return false};
 async function checkUpdate(ask){
@@ -1400,14 +1401,41 @@ async function checkUpdate(ask){
   $('upd').hidden=view!=='text'||!U.url;
   if(ask){toast(U.state);drawAbout();drawBlocks()}
 }
-function onUpdate(p){$('upd').textContent=p<0||p===100?'更新':p+'%';if(p<0)toast('更新下載失敗，請再按一次');if(p===100)toast('下載好了，請按「安裝」')}
+/* 下載更新：p 是 [已下載, 全部]（位元組）；-1 是失敗，100 是下載好了 */
+const UP={on:false,done:0,total:0,seen:[],tick:0};
+function startUpdate(url){
+  if(UP.on)return toast('正在下載更新');
+  Object.assign(UP,{on:true,done:0,total:0,seen:[[Date.now(),0]]});clearInterval(UP.tick);UP.tick=setInterval(drawUp,1000); // 沒有新資料時速度也要跟著掉下來
+  App.update(url);drawAbout();drawUp();awake();toast('開始下載，好了會打開安裝畫面');
+}
+function onUpdate(p){
+  if(Array.isArray(p)){UP.on=true;[UP.done,UP.total]=p;UP.seen.push([Date.now(),p[0]]);return drawUp()}
+  UP.on=false;clearInterval(UP.tick);$('upd').textContent='更新';drawAbout();drawUp();awake();
+  toast(p<0?'更新下載失敗，請再按一次':'下載好了，請按「安裝」');
+}
+const upMB=n=>(n/1048576).toFixed(1)+' MB';
+function drawUp(){
+  const now=Date.now(),b=$('upBox');
+  while(UP.seen.length>1&&now-UP.seen[0][0]>3000)UP.seen.shift(); // 用最近 3 秒算速度，數字才不會一直跳
+  const [t,n]=UP.seen[0]||[now,0],v=now>t?(UP.done-n)*1000/(now-t):0,pct=UP.total?Math.floor(UP.done*100/UP.total):0,left=v&&UP.total?Math.ceil((UP.total-UP.done)/v):0;
+  if(UP.on)$('upd').textContent=pct+'%';
+  $('edUp').hidden=!UP.on;if(b)b.hidden=!UP.on;
+  if(UP.on)for(const e of [b,$('edUp')])if(e){
+    e.children[0].style.setProperty('--p',pct+'%');e.children[0].setAttribute('aria-valuenow',pct);
+    e.children[1].textContent=!UP.done?'正在連線…':pct+'%，'+upMB(UP.done)+(UP.total?' / '+upMB(UP.total):'');
+    e.children[2].textContent=!UP.done?'':v<1?'等待網路…':(v<1048576?Math.max(1,Math.round(v/1024))+' KB/s':(v/1048576).toFixed(1)+' MB/s')+(left?'，剩 '+(left<60?left+' 秒':Math.ceil(left/60)+' 分鐘'):'');
+  }
+}
+const upBox=()=>{const d=el('div',null,'up'),i=el('i');i.setAttribute('role','progressbar');i.setAttribute('aria-label','更新下載進度');d.append(i,el('span'),el('span'));return d};
 function drawAbout(){
   const d=el('div',null,'off'),n=el('div','即時翻譯-奇奇828 v'+VERSION+(LITE?' 精簡版':''));n.append(el('small',U.state||'可以檢查有沒有新版'));
-  d.append(n,U.url?button('更新到 '+U.ver,()=>App.update(U.url)):button('檢查更新',()=>checkUpdate(true)));
+  d.append(n,UP.on?el('span','下載中','have'):U.url?button('更新到 '+U.ver,()=>startUpdate(U.url)):button('檢查更新',()=>checkUpdate(true)));
+  const u=upBox();u.id='upBox';u.hidden=true;
   const g=el('div',null,'off'),m=el('div','專案頁面');m.append(el('small','GitHub：原始碼、更新紀錄、回報問題'));
-  g.append(m,button('開啟',()=>N.web('https://github.com/'+REPO)));$('about').replaceChildren(d,g);
+  g.append(m,button('開啟',()=>N.web('https://github.com/'+REPO)));$('about').replaceChildren(d,u,g);drawUp();
 }
-$('upd').onclick=()=>App.update(U.url);
+$('upd').onclick=()=>startUpdate(U.url);
+$('edUp').append(...upBox().childNodes);
 
 /* ---- 從別的 App 進來 ---- */
 function shared(t){stopAll();closeBig();draft=null;show('text');fill(t);typed()}
