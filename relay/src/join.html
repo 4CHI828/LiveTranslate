@@ -14,7 +14,7 @@ body{display:flex;flex-direction:column;height:100dvh;background:var(--ground);c
 header{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
 select{flex:1;min-width:0;min-height:48px;border:0;border-radius:14px;background:var(--paper);color:var(--ink);font:inherit;font-weight:700;padding:0 12px}
 #say{min-height:48px;min-width:48px;border-radius:14px;background:var(--paper);color:var(--ink)}
-#say[aria-pressed=true]{background:var(--sign);color:#fff}
+#say[hidden]{display:none}#say[aria-pressed=true]{background:var(--sign);color:#fff}
 button{border:0;font:inherit;cursor:pointer}
 button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--go);outline-offset:2px}
 svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
@@ -62,7 +62,7 @@ const Q=new URLSearchParams(location.hash.slice(1)),room=Q.get('r')||'',mem={get
 const guess=()=>{for(const n of navigator.languages||['en']){const l=/^zh-(hans|cn|sg)/i.test(n)?'zh-CN':/^zh/i.test(n)?'zh-TW':n.split('-')[0];if(L.some(x=>x[0]===l))return l}return 'en'};
 const picked=[mem.get('lang'),Q.get('l')].find(l=>L.some(x=>x[0]===l)),own=guess();
 // 手機本身的語言最準；手機是英文時才用邀請的人選的
-let lang=mem.get('lang')||(own!=='en'?own:picked||'en'),me=mem.get('me')||Math.random().toString(36).slice(2,10),key,ws,state=5,tries=0,ended=false,wait=[],shown=new Set();
+let lang=mem.get('lang')||(own!=='en'?own:picked||'en'),me=mem.get('me')||Math.random().toString(36).slice(2,10),key,ws,state=5,tries=0,ended=false,wait=[],items=new Map();
 mem.set('me',me);
 const T=i=>(L.find(x=>x[0]===lang)||L[0])[i];
 $('lang').append(...L.map(x=>new Option(x[1],x[0])));
@@ -73,16 +73,20 @@ async function seal(o){const iv=crypto.getRandomValues(new Uint8Array(12)),c=new
 async function open_(s){const a=un(s);return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:a.slice(0,12)},key,a.slice(12))))}
 let out=Promise.resolve();
 const send=o=>out=out.then(async()=>{const m=await seal(o);if(ws?.readyState===1)ws.send(m)});
-function row(t,s,mine){
+function row(t,s,mine,old,n){ // n 是第幾句，補來的舊話要插在前面
   const d=document.createElement('div');d.className='it'+(mine?' me':'');
   for(const [c,x] of [['t',t],['s',s]])if(x){const p=document.createElement('p');p.className=c;p.dir='auto';p.textContent=x;d.append(p)}
-  $('log').append(d);$('log').scrollTop=$('log').scrollHeight;return d;
+  d.n=n;if(old)old.replaceWith(d);else{$('log').insertBefore(d,[...$('log').children].find(x=>x.n>n)||null);$('log').scrollTop=$('log').scrollHeight}return d;
 }
 function show(it,quiet){
-  if(shown.has(it.id))return;shown.add(it.id);
-  if(it.by===me)return row(it.s,'',true); // 重新整理後，把自己說過的補回來
-  const t=it.from===lang?it.s:it.t[lang];if(!t)return;
-  row(t,it.from===lang?'':it.s);
+  let o=items.get(it.id);if(!o)items.set(it.id,o={it:{...it,t:{}},d:null,lang:''});
+  if(it.by===me){o.d=o.d||row(it.s,'',true,null,it.n);o.d.n=it.n;return} // 重新整理後，把自己說過的補回來
+  Object.assign(o.it.t,it.t);draw(o,quiet);
+}
+/** 還沒有這種語言的譯文就先顯示原文，譯文到了再換掉 */
+function draw(o,quiet){
+  const {it}=o,t=it.from===lang?it.s:it.t[lang];if(o.lang===lang||!t&&o.d)return;
+  o.d=row(t||it.s,t&&it.from!==lang?it.s:'',false,o.d,it.n);if(!t)return;o.lang=lang;
   if(!quiet&&$('say').getAttribute('aria-pressed')==='true'){const u=new SpeechSynthesisUtterance(t);u.lang=T(2);speechSynthesis.speak(u)}
 }
 function hello(){send({k:'hi',by:me,lang})}
@@ -104,11 +108,12 @@ function connect(){
   ws.onclose=e=>{if(ended)return;if(e.code===4000||e.code===4001)return bye();state=8;note();setTimeout(connect,Math.min(15000,500*2**tries++))};
 }
 setInterval(()=>{if(ws?.readyState===1)ws.send('ping')},25000);
-$('lang').onchange=()=>{lang=$('lang').value;mem.set('lang',lang);text();hello()};
+$('lang').onchange=()=>{lang=$('lang').value;mem.set('lang',lang);text();for(const o of items.values())if(o.it.by!==me)draw(o,true);hello()};
+$('say').hidden=!window.speechSynthesis; // 有些 App 內建的瀏覽器不能朗讀
 $('say').onclick=()=>{const on=$('say').getAttribute('aria-pressed')!=='true';$('say').setAttribute('aria-pressed',on);if(on)speechSynthesis.speak(new SpeechSynthesisUtterance(''));else speechSynthesis.cancel()}; // 手機要按過才准出聲
 $('f').onsubmit=e=>{
   e.preventDefault();const s=$('q').value.trim();if(!s||ended)return;
-  const m={k:'say',id:me+Date.now(),by:me,lang,s};shown.add(m.id);wait.push(m);row(s,'',true);send(m);$('q').value='';
+  const m={k:'say',id:me+Date.now(),by:me,lang,s};items.set(m.id,{it:m,d:row(s,'',true)});wait.push(m);send(m);$('q').value='';
 };
 $('q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(pointer:fine)').matches){e.preventDefault();$('f').requestSubmit()}};
 addEventListener('hashchange',()=>location.reload());

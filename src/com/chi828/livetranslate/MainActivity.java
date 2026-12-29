@@ -50,6 +50,9 @@ public class MainActivity extends Activity {
     private Intent incoming;
     private String overlayMode;
     private byte[] saveData;
+    private boolean saveDocx; // saveData 是 Word 的內文，要和原本的檔案合起來
+    private volatile int pdfWant; // 最後按的那一頁
+    private final Object pdfLock = new Object();
 
     @Override
     protected void onCreate(Bundle state) {
@@ -184,7 +187,8 @@ public class MainActivity extends Activity {
         } else if (code == DOC) readDoc(data.getData());
         else if (code == SAVE) {
             try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
-                out.write(saveData);
+                if (saveDocx) Docx.write(doc(), saveData, out);
+                else out.write(saveData);
                 saveData = null;
                 core.emit("saved", null);
             } catch (IOException | RuntimeException e) {
@@ -202,6 +206,7 @@ public class MainActivity extends Activity {
 
     private void saveAs(String name, String mime, byte[] data) {
         saveData = data;
+        saveDocx = mime.equals(DOCX);
         try {
             startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime).putExtra(Intent.EXTRA_TITLE, name), SAVE);
         } catch (ActivityNotFoundException e) {
@@ -433,11 +438,11 @@ public class MainActivity extends Activity {
             });
         }
 
-        /** 存 Word 檔這類不是文字的內容。 */
+        /** 存成 Word 檔：網頁只給翻好的內文，其他從原本的檔案照抄。 */
         @JavascriptInterface
-        public void saveBytes(final String name, final String mime, final String base64) {
-            final byte[] b = android.util.Base64.decode(base64, android.util.Base64.DEFAULT);
-            ui(new Runnable() { @Override public void run() { saveAs(name, mime, b); } });
+        public void saveDocx(final String name, final String xml) {
+            final byte[] b = xml.getBytes(StandardCharsets.UTF_8);
+            ui(new Runnable() { @Override public void run() { saveAs(name, DOCX, b); } });
         }
 
         /** 選要翻譯的文件，結果用 ev('doc', …) 交給網頁。 */
@@ -456,22 +461,29 @@ public class MainActivity extends Activity {
             });
         }
 
-        /** 把 PDF 的某一頁（從 0 開始）畫成圖，接著走拍照翻譯。 */
+        /** 把 PDF 的某一頁（從 0 開始）畫成圖，畫好用 ev('pdfPage', 頁) 通知網頁，接著走拍照翻譯。 */
         @JavascriptInterface
         public void pdfPage(final int page) {
+            pdfWant = page;
             core.net.execute(new Runnable() {
                 @Override
                 public void run() {
+                    synchronized (pdfLock) { // 連按下一頁時一次畫一頁，中間的跳過
+                        if (page == pdfWant) draw();
+                    }
+                }
+
+                private void draw() {
                     try (PdfRenderer pdf = new PdfRenderer(ParcelFileDescriptor.open(doc(), ParcelFileDescriptor.MODE_READ_ONLY)); PdfRenderer.Page p = pdf.openPage(page)) {
                         float k = (float) SIDE / Math.max(p.getWidth(), p.getHeight());
                         Bitmap b = Bitmap.createBitmap(Math.max(1, Math.round(p.getWidth() * k)), Math.max(1, Math.round(p.getHeight() * k)), Bitmap.Config.ARGB_8888);
                         b.eraseColor(0xffffffff); // PDF 的底是透明的
                         p.render(b, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
                         savePhoto(MainActivity.this, b);
-                        photoDone();
+                        core.emit("pdfPage", page);
                     } catch (IOException | RuntimeException | OutOfMemoryError e) {
                         core.log("PDF 第 " + (page + 1) + " 頁打不開：" + e.getClass().getSimpleName());
-                        core.emit("docErr", "這一頁打不開");
+                        if (page == pdfWant) core.emit("docErr", "這一頁打不開");
                     }
                 }
             });

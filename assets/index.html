@@ -745,7 +745,8 @@ function ev(type,data){
   if(type==='restore')return restore(data);
   if(type==='cue'||type==='cueState'||type==='cueErr')return onCue(type,data);
   if(type==='update')return onUpdate(data);
-  if(type==='photo')return readPhoto();
+  if(type==='photo'){P.pdf=null;return readPhoto()}
+  if(type==='pdfPage')return P.pdf&&P.pdf.i===data&&view==='photo'?readPhoto():undefined; // 已經離開或換頁就不用了
   if(type==='photoErr')return toast('這張圖打不開，請換一張');
   if(type==='check'||type==='asr'||type==='voices'||type==='pack')return onSetup(type,data);
   if(type==='noTts'){toast('手機沒有「'+short(LANGS.find(l=>l[2]===data)?.[0]||data)+'」的朗讀語音，可到「設定」下載')}
@@ -1525,7 +1526,7 @@ function openRec(r){
   }else if(r.k==='talk'){
     Object.assign(S.talk,{from:r.from,to:r.to});save('set',S);openTalk();K.rec=r;r.items.slice(-1).forEach(talkShow);
   }else if(r.k==='photo'){
-    Object.assign(S.text,{from:r.from,to:r.to});save('set',S);if(r.id)return readPhoto(r);
+    Object.assign(S.text,{from:r.from,to:r.to});save('set',S);if(r.id){P.pdf=null;return readPhoto(r)}
     openPhoto();picMsg('這張照片沒有保留，只有文字');listPhoto(r.items);
   }else{
     Object.assign(S.live,{from:r.from,to:r.to});save('set',S);

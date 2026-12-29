@@ -33,7 +33,14 @@ export class Room extends DurableObject {
 
 	async fetch() {
 		const { 0: client, 1: server } = new WebSocketPair();
-		if (this.ctx.getWebSockets().length >= MAX_PEOPLE) {
+		// 手機每 25 秒會 ping 一次。兩分鐘沒消息的多半已經斷線，不要佔名額
+		const open = this.ctx.getWebSockets().filter((w) => {
+			if (w.readyState !== 1) return false;
+			if (Date.now() - Math.max(w.deserializeAttachment().at, this.ctx.getWebSocketAutoResponseTimestamp(w) || 0) < 120000) return true;
+			w.close(4002, 'gone');
+			return false;
+		});
+		if (open.length >= MAX_PEOPLE) {
 			server.accept();
 			server.close(4001, 'full');
 			return new Response(null, { status: 101, webSocket: client });
