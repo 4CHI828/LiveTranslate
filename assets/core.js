@@ -1,7 +1,7 @@
 'use strict';
 /* App 畫面（index.html）和懸浮視窗（overlay.html）共用：語言、儲存、翻譯、麥克風、匯率。
    N 是 Android 提供的功能（Core.java）。每個畫面要自己定義 toast()。 */
-const VERSION='1.0.13';
+const VERSION='1.0.14';
 addEventListener('error',e=>N.log('畫面錯誤：'+e.message+' '+(e.filename||'').split('/').pop()+':'+e.lineno));
 addEventListener('unhandledrejection',e=>N.log('畫面錯誤：'+(e.reason?.message||e.reason)));
 const $=id=>document.getElementById(id);
@@ -336,8 +336,14 @@ function otherEngine(){
 
 /* ---- 匯率：照片裡的外幣換算成台幣（open.er-api.com，每天更新一次） ---- */
 let rate=load('rate',null);
-async function loadRate(){
-  if(rate&&Date.now()-rate.at<12*3600e3)return;
+let rateAsk=null;
+/** 有舊的就先用，在背景更新，沒網路時才不會每次都等；完全沒有或超過三天才等 */
+function loadRate(){
+  const old=rate?Date.now()-rate.at:1/0;if(old<12*3600e3)return Promise.resolve();
+  rateAsk||=askRate().finally(()=>setTimeout(()=>rateAsk=null,60000));
+  return old<72*3600e3?Promise.resolve():rateAsk;
+}
+async function askRate(){
   try{const d=JSON.parse(await http('https://open.er-api.com/v6/latest/TWD'));if(d.result==='success')save('rate',rate={at:Date.now(),day:d.time_last_update_unix*1000,r:d.rates})}catch(e){} // 沒網路就用上次的
 }
 const UNIT={'日圓':'JPY','日元':'JPY','日幣':'JPY','韓元':'KRW','韓幣':'KRW','韓圜':'KRW','美元':'USD','美金':'USD','人民幣':'CNY','歐元':'EUR','英鎊':'GBP','港幣':'HKD','泰銖':'THB','越南盾':'VND',yen:'JPY',won:'KRW',dollars:'USD',dollar:'USD',euros:'EUR',euro:'EUR',pounds:'GBP',baht:'THB',jpy:'JPY',krw:'KRW',usd:'USD',eur:'EUR',thb:'THB',gbp:'GBP',hkd:'HKD',cny:'CNY',vnd:'VND','vnđ':'VND','円':'JPY','圓':'JPY','元':'CNY','원':'KRW','บาท':'THB','฿':'THB','₫':'VND','đ':'VND','€':'EUR','£':'GBP','₩':'KRW','US$':'USD','HK$':'HKD','$':'USD','ドル':'USD'};

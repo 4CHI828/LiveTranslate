@@ -941,6 +941,7 @@ class Core extends ContextWrapper implements RecognitionListener {
             status = c.getResponseCode();
             if (status == 200) text = read(c.getInputStream());
             else if (headers.length > 0 && c.getErrorStream() != null) text = read(c.getErrorStream());
+            if (status == 200) c = null; // 讀完了就不切斷，下一句沿用同一條連線，省下重新連線的時間
         } catch (Exception e) {
             status = 0;
             why = "，" + e.getClass().getSimpleName();
@@ -968,7 +969,9 @@ class Core extends ContextWrapper implements RecognitionListener {
     static String read(InputStream in) throws java.io.IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         byte[] buf = new byte[8192];
-        for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+        try (InputStream s = in) {
+            for (int n; (n = s.read(buf)) > 0; ) out.write(buf, 0, n);
+        }
         return out.toString("UTF-8");
     }
 }

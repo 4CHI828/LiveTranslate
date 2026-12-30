@@ -1499,6 +1499,8 @@ function exportHist(){
 const KIND={live:'連續',photo:'拍照',talk:'對話',cap:'字幕'};
 let histKind='';
 const histHits=()=>{const q=$('histFind').value.trim().toLowerCase();return H.filter(r=>(!histKind||r.k===histKind)&&(!q||r.items.some(i=>(i.s+'\n'+i.t).toLowerCase().includes(q))))};
+const histAt=new Intl.DateTimeFormat('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}); // 每筆重新建立會很慢
+let histMore=null;$('hist').addEventListener('scroll',()=>{const b=$('hist');if(histMore&&b.scrollTop+b.clientHeight*2>b.scrollHeight)histMore()},{passive:true});
 function drawHist(){
   const box=$('hist'),q=$('histFind').value.trim().toLowerCase();box.replaceChildren();
   $('histTop').hidden=!H.length;
@@ -1508,16 +1510,17 @@ function drawHist(){
   $('histCats').replaceChildren(...[['','全部'],...kinds].map(([k,n])=>{const b=el('button',n);b.setAttribute('aria-pressed',k===histKind);b.onclick=()=>{histKind=k;box.scrollTop=0;drawHist()};return b}));
   const hits=histHits();
   if(q&&!hits.length){const p=document.createElement('p');p.className='none';p.textContent='找不到「'+q+'」';box.append(p)}
-  for(const r of hits){
+  const one=r=>{
     const d=document.createElement('div'),o=document.createElement('button'),x=document.createElement('button');
     d.className='item';o.className='open';
     const hit=q&&r.items.find(i=>(i.s+'\n'+i.t).toLowerCase().includes(q))||r.items[0],s=el('span',hit.s),t=el('span','');t.append(el('b',hit.t));
-    o.append(el('small',new Date(r.at).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})+'　'+short(r.from)+' → '+short(r.to)+(KIND[r.k]?'　'+KIND[r.k]+' '+r.items.length+' 句':'')),s,t);
+    o.append(el('small',histAt.format(r.at)+'　'+short(r.from)+' → '+short(r.to)+(KIND[r.k]?'　'+KIND[r.k]+' '+r.items.length+' 句':'')),s,t);
     o.onclick=()=>openRec(r);
     x.setAttribute('aria-label','刪除這筆');x.innerHTML=CROSS;
     x.onclick=()=>{H=H.filter(i=>i!==r);if(draft===r)draft=null;keep();if(r.id)App.keepPhoto('',livePics());d.remove();if(!H.length){drawHist();$('wipe').hidden=true}};
     d.append(o,x);box.append(d);
-  }
+  };
+  let at=0;(histMore=()=>{hits.slice(at,at+=50).forEach(one);if(at>=hits.length)histMore=null})(); // 先畫 50 筆，往下捲再補
 }
 function openRec(r){
   if(r.k==='text'){
@@ -1586,9 +1589,10 @@ function layout(W,H){
 addEventListener('resize',()=>size());
 $('smaller').onclick=()=>size(-1);$('bigger').onclick=()=>size(1);size();
 $('typing').onclick=()=>{stopVoice();$('q').focus()};
-$('takePhoto').onclick=()=>{stopVoice();P.pdf=null;openPhoto();App.photo(true)};
-$('shoot').onclick=()=>{P.pdf=null;drawPdf();App.photo(true)};
-$('gallery').onclick=()=>{P.pdf=null;drawPdf();App.photo(false)};
+const warmOcr=()=>{if(N.ram?.()>5500)loadOcr().catch(()=>{})}; // 趁使用者在拍照、選照片先載入；記憶體小的手機不要，相機會被擠掉
+$('takePhoto').onclick=()=>{warmOcr();stopVoice();P.pdf=null;openPhoto();App.photo(true)};
+$('shoot').onclick=()=>{warmOcr();P.pdf=null;drawPdf();App.photo(true)};
+$('gallery').onclick=()=>{warmOcr();P.pdf=null;drawPdf();App.photo(false)};
 $('flip').onclick=()=>{P.original=!P.original;drawPhoto()};
 /* ---- 點餐單：菜單上勾要點的，放大原文給店員看 ---- */
 const O={all:[],full:false};

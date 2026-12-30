@@ -540,7 +540,7 @@ n0=g.length;await typeIn(p,long+'!',1200);assert.equal((await log(p,'google')).l
 
 // 紀錄：分類、最多 500 筆、空間滿了從最舊的丟
 p=await open();await p.evaluate(()=>{H=[];for(let i=0;i<600;i++)H.push({k:i%3?'text':'live',from:'en',to:'zh-TW',at:Date.now()-i*6e4,items:[{s:'s'+i,t:'t'+i}]});keep()});assert.equal(await p.evaluate(()=>load('hist',[]).length),500);
-await p.click('#openHist');assert.deepEqual(await p.locator('#histCats button').allTextContents(),['全部','文字','連續']);await p.locator('#histCats button',{hasText:'連續'}).click();assert.equal(await p.locator('#hist .item').count(),167);await p.screenshot({path:'build/82-hist.png'});
+await p.click('#openHist');assert.deepEqual(await p.locator('#histCats button').allTextContents(),['全部','文字','連續']);await p.locator('#histCats button',{hasText:'連續'}).click();await p.evaluate(()=>{while(histMore)histMore()});assert.equal(await p.locator('#hist .item').count(),167);await p.screenshot({path:'build/82-hist.png'});
 await p.click('#export');assert.equal((await log(p,'save')).at(-1)[2].split('――――――――――').length,167,'匯出要跟著分類');
 await p.evaluate(()=>{H=Array.from({length:500},(_,i)=>({k:'text',from:'en',to:'zh-TW',at:i,items:[{s:'x'.repeat(15000)+i,t:'y'}]}));keep()});
 assert.deepEqual(await p.evaluate(()=>[load('hist',[])[0].at,load('hist',[]).length===H.length,H.length>100&&H.length<500]),[0,true,true]);
@@ -959,6 +959,24 @@ const c1=await txt(p,'#cardS');await p.click('#cardShow');assert.match(await txt
 await p.click('#cardBack');assert.match(await txt(p,'#goCards'),/再練一次/);assert.equal(await p.evaluate(()=>F.every(f=>f.box===1&&f.due>Date.now())),true);await p.evaluate(()=>{for(let i=0;i<5;i++){openCards(true);while(C.now)gradeCard(true)}});assert.equal(await p.evaluate(()=>F.every(f=>f.box===1)),true,'同一天再練不能往後排');await p.evaluate(()=>{cat=0;openPhr()});assert.equal(await p.evaluate(()=>isFav({s:'原文1',t:'譯文1',to:'ja'})),true);assert.deepEqual(p.errors,[]);
 // 小工具和快速設定按鈕
 await p.evaluate(()=>ev('go','text'));assert.equal(await p.evaluate(()=>view),'text');await p.evaluate(()=>ev('go','talk'));assert.equal(await p.evaluate(()=>view),'talk');
+
+// 認字在背景跑：一條、兩條、不能開背景時，認出來的字要一樣；放掉後能再載入；認到一半不能放掉
+p=await open('light',800);
+{const W0=await p.evaluate(async()=>{const im=new Image();im.crossOrigin='';im.src='https://appassets.androidplatform.net/photo.jpg';await im.decode();const go=async()=>(await ocrImage(im)).map(x=>x.text).join('|'),out={};
+  N.ram=()=>4000;out.one=await go();out.n1=[Ocr.team.length,Ocr.worker];ocrFree();
+  N.ram=()=>12000;Object.defineProperty(navigator,'hardwareConcurrency',{value:8});await loadOcr();await Ocr.more;out.n2=[Ocr.team.length,Ocr.worker];out.two=await go();ocrFree();out.free=Ocr.team.length;
+  const st=setTimeout;let rest;window.setTimeout=(g,ms,...a)=>ms===300000?(rest=g,0):st(g,ms,...a);N.ram=()=>4000;const run=go();await new Promise(r=>st(r,600));rest();out.busy=await run;out.kept=Ocr.team.length;rest();out.rested=Ocr.team.length;window.setTimeout=st;
+  window.Worker=class{constructor(){throw Error('不給開')}};out.main=await go();out.n0=[Ocr.team.length,Ocr.worker];return out});
+assert.match(W0.one,/唐揚げ定食\|980円/);assert.deepEqual([W0.two,W0.busy,W0.main],[W0.one,W0.one,W0.one]);assert.deepEqual([W0.n1,W0.n2,W0.n0,W0.free,W0.kept,W0.rested],[[1,true],[2,true],[1,false],0,1,0]);assert.deepEqual(p.errors,[])}
+// 匯率：有舊的先用、在背景更新，同時只問一次；太舊或沒有才等
+p=await open('light',800);
+assert.deepEqual(await p.evaluate(async()=>{const h=N.http;let n=0,done;N.http=(id,u,b)=>/er-api/.test(u)?(n++,done=()=>rx(id,200,JSON.stringify({result:'success',time_last_update_unix:1,rates:{JPY:5}}))):h.call(N,id,u,b);const quick=q=>Promise.race([q.then(()=>'馬上'),new Promise(r=>setTimeout(()=>r('要等'),60))]),out=[];
+  rateAsk=null;rate={at:Date.now()-20*36e5,day:1,r:{JPY:4}};out.push(await quick(loadRate()),await quick(loadRate()),n,rate.r.JPY);done();await new Promise(r=>setTimeout(r,20));out.push(rate.r.JPY);
+  rateAsk=null;rate={at:Date.now()-90*36e5,day:1,r:{JPY:4}};out.push(await quick(loadRate()));done();rateAsk=null;rate=null;out.push(await quick(loadRate()));done();return out}),['馬上','馬上',1,4,5,'要等','要等']);assert.deepEqual(p.errors,[]);
+
+// 紀錄很多時先畫 50 筆，往下捲再補
+p=await open('light',800,'index.html',"localStorage.setItem('hist',JSON.stringify(Array.from({length:180},(_,i)=>({n:'n'+i,at:Date.now()-i*6e4,k:'text',from:'zh-TW',to:'ja',items:[{s:'原文'+i,t:'訳'+i}]}))))");await p.click('#openHist');assert.equal(await p.locator('#hist .item').count(),50);
+for(let i=0;i<8;i++){await p.evaluate(()=>{$('hist').scrollTop=1e9});await wait(60)}assert.equal(await p.locator('#hist .item').count(),180);assert.match(await p.locator('#hist .item').last().textContent(),/原文179/);await p.fill('#histFind','原文17');await wait(300);assert.equal(await p.locator('#hist .item').count(),11);assert.deepEqual(p.errors,[]);
 
 // 螢幕翻譯：點一句看原文、唸、複製；點空白處和看原圖都會收起來
 p=await open('light',800,'overlay.html#screen');await wait(500);await p.evaluate(()=>ev('shot'));await p.waitForFunction(()=>P.blocks.length,null,{timeout:60000});await wait(100);

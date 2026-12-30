@@ -13,24 +13,68 @@ const OCRX={
 };
 const ocrNeed=code=>Object.keys(OCRX).find(k=>OCRX[k].codes.includes(code))||null;
 const ocrFiles=k=>[['rec.onnx',`https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/rec/${OCRX[k].file}_PP-OCRv5_rec_mobile.onnx`,0,OCRX[k].sha]];
-let ocrReady=null;
-function loadOcr(){
-  return ocrReady||=(async()=>{
-    await new Promise((ok,no)=>{const s=document.createElement('script');s.src=OCR_BASE+'ort.wasm.min.js';s.onload=ok;s.onerror=()=>no(Error('ort'));document.head.append(s)});
-    ort.env.wasm.wasmPaths=OCR_BASE;ort.env.wasm.numThreads=1; // WebView 不支援多執行緒 wasm
-    const get=async f=>{const r=await fetch(new URL(f,OCR_BASE));if(!r.ok)throw Error(f);return r};
-    const model=async f=>ort.InferenceSession.create(new Uint8Array(await (await get(f)).arrayBuffer()),{executionProviders:['wasm']});
-    const reader=async(f,dict)=>({s:await model(f),chars:['',...(await (await get(dict)).text()).replace(/\n$/,'').split('\n'),' ']});
-    const more={},main=await reader('rec.onnx','chars.txt');
-    return {det:await model('det.onnx'),rec:k=>k==='main'?main:more[k]||=reader('../model/ocr-'+k+'/rec.onnx','dict-'+k+'.txt')};
-  })().catch(e=>{ocrReady=null;throw e});
+/* 模型在背景執行緒跑，畫面才不會卡；記憶體夠的手機開兩條，一人認一半 */
+function ocrCore(){ // 這段會原封不動搬到 Worker 裡執行，不能用到外面的東西
+  const M={},run=async(s,data,h,w)=>(await s.run({[s.inputNames[0]]:new ort.Tensor('float32',data,[1,3,h,w])}))[s.outputNames[0]];
+  return {
+    init:({wasm,mjs})=>{ort.env.wasm.numThreads=1;ort.env.wasm.wasmBinary=wasm;ort.env.wasm.wasmPaths={mjs:URL.createObjectURL(new Blob([mjs],{type:'text/javascript'}))};return true}, // WebView 不支援多執行緒 wasm
+    load:async({k,model,chars})=>{M[k]={s:await ort.InferenceSession.create(model,{executionProviders:['wasm']}),chars};return true},
+    find:async({data,h,w})=>(await run(M.det.s,data,h,w)).data,
+    read:async({k,data,h,w})=>{
+      const {s,chars}=M[k],o=await run(s,data,h,w),[,T,C]=o.dims,p=o.data;if(C!==chars.length)throw Error('認字模型和字表不合');
+      let text='',score=0,n=0,last=0;
+      for(let t=0;t<T;t++){
+        let best=0,v=-1;for(let j=0,q=t*C;j<C;j++,q++)if(p[q]>v){v=p[q];best=j}
+        if(best&&best!==last){text+=chars[best];score+=v;n++}
+        last=best;
+      }
+      return {text,score:n?score/n:0};
+    },
+  };
 }
+const Ocr={ready:null,team:[],idle:0,worker:false};
+/** 一條背景執行緒；has 是已經載入的模型 */
+async function ocrWorker(js,wasm,mjs){
+  const w=new Worker(URL.createObjectURL(new Blob([js+';const C=('+ocrCore+')();onmessage=async e=>{const{id,k,a}=e.data;try{const v=await C[k](a);postMessage({id,v},v.buffer?[v.buffer]:[])}catch(x){postMessage({id,e:String(x)})}}'],{type:'text/javascript'})));
+  const wait=new Map();let n=0;
+  w.onmessage=({data:d})=>{const p=wait.get(d.id);wait.delete(d.id);d.e?p[1](Error(d.e)):p[0](d.v)};
+  const call=(k,a,move=[])=>new Promise((ok,no)=>{wait.set(++n,[ok,no]);w.postMessage({id:n,k,a},move)});
+  w.onerror=()=>{for(const p of wait.values())p[1](Error('認字中斷'));wait.clear();ocrFree()};
+  try{await Promise.race([call('init',{wasm,mjs}),new Promise((_,no)=>setTimeout(()=>no(Error('worker 沒有回應')),8000))])}catch(e){w.terminate();throw e}
+  return {call,has:new Map(),end:()=>w.terminate()};
+}
+function ocrUse(w,k){
+  if(!w.has.has(k))w.has.set(k,(async()=>{
+    const [model,dict]=await Promise.all([bytes(k==='det'?'ocr/det.onnx':k==='main'?'ocr/rec.onnx':'model/ocr-'+k+'/rec.onnx'),k==='det'?null:bytes(k==='main'?'ocr/chars.txt':'ocr/dict-'+k+'.txt')]);
+    return w.call('load',{k,model,chars:dict&&['',...new TextDecoder().decode(dict).replace(/\n$/,'').split('\n'),' ']},[model.buffer]);
+  })().catch(e=>{w.has.delete(k);throw e}));
+  return w.has.get(k);
+}
+function loadOcr(){
+  ocrRest();
+  return Ocr.ready||=(async()=>{
+    const [js,mjs,wasm]=await Promise.all(['ort.wasm.min.js','ort-wasm-simd-threaded.mjs','ort-wasm-simd-threaded.wasm'].map(f=>bytes('ocr/'+f)));
+    const text=b=>new TextDecoder().decode(b),start=()=>ocrWorker(text(js),wasm,text(mjs));
+    try{
+      const w=await start();Ocr.team=[w];Ocr.worker=true;
+      if(N.ram?.()>5500&&navigator.hardwareConcurrency>=4)Ocr.more=start().then(async x=>{await ocrUse(x,'main');Ocr.worker&&Ocr.team[0]===w?Ocr.team.push(x):x.end()}).catch(()=>{}); // 晚一點好也沒關係，好了就加入
+    }catch(e){ // 這個 WebView 不能開背景執行緒，就在畫面執行緒跑
+      N.log('認字改在前景執行：'+e.message);
+      await new Promise((ok,no)=>{const s=document.createElement('script');s.src=OCR_BASE+'ort.wasm.min.js';s.onload=ok;s.onerror=()=>no(Error('ort'));document.head.append(s)});
+      const C=ocrCore();ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths=OCR_BASE;Ocr.team=[{call:async(k,a)=>C[k](a),has:new Map(),end(){}}];Ocr.worker=false;
+    }
+    await Promise.all([ocrUse(Ocr.team[0],'det'),ocrUse(Ocr.team[0],'main')]);
+  })().catch(e=>{ocrFree();throw e});
+}
+/** 模型約佔幾百 MB，5 分鐘沒用就放掉，下次再載入 */
+function ocrFree(){clearTimeout(Ocr.idle);for(const w of Ocr.team)w.end();Object.assign(Ocr,{ready:null,team:[],worker:false})}
+function ocrRest(){clearTimeout(Ocr.idle);Ocr.idle=setTimeout(()=>Ocr.busy?ocrRest():Ocr.worker&&ocrFree(),300000)}
 const canvasOf=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 // 畫布 → 模型輸入（BGR、-1 到 1）；padTo 是補零後的寬度
 function tensorOf(ctx,w,h,padTo=w){
   const p=ctx.getImageData(0,0,w,h).data,f=new Float32Array(3*h*padTo),n=h*padTo;
   for(let y=0,i=0;y<h;y++)for(let x=0,o=y*padTo;x<w;x++,o++,i+=4){f[o]=p[i+2]/127.5-1;f[o+n]=p[i+1]/127.5-1;f[o+2*n]=p[i]/127.5-1}
-  return new ort.Tensor('float32',f,[1,3,h,padTo]);
+  return {data:f,h,w:padTo};
 }
 
 /** 點集合的最小外接矩形 {cx,cy,w,h,ux,uy}；(ux,uy) 是寬的方向，永遠偏水平。 */
@@ -77,48 +121,44 @@ function findBoxes(prob,W,H){
 }
 
 /** 辨識一張圖，回傳 [{text,cx,cy,w,h,ux,uy,tall}]，座標是原圖像素。order 是要試的認字模型，前面的沒把握才試後面的。 */
-async function ocrImage(img,progress=()=>{},order=['main'],side=1280){
-  const m=await loadOcr(),iw=img.width,ih=img.height;
+async function ocrImage(...a){Ocr.busy=(Ocr.busy||0)+1;try{return await ocrRun(...a)}finally{Ocr.busy--;ocrRest()}}
+async function ocrRun(img,progress=()=>{},order=['main'],side=1280){
+  await loadOcr();const iw=img.width,ih=img.height,team=Ocr.team;
   const k=Math.min(side/Math.max(iw,ih),Math.max(1,736/Math.min(iw,ih))),W=Math.max(32,Math.round(iw*k/32)*32),H=Math.max(32,Math.round(ih*k/32)*32);
   const c=canvasOf(W,H),x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(img,0,0,W,H);
   await progress(0,0);
-  const d=await m.det.run({[m.det.inputNames[0]]:tensorOf(x,W,H)}),prob=d[m.det.outputNames[0]].data;
+  const d=tensorOf(x,W,H),prob=await team[0].call('find',d,[d.data.buffer]);
   const sx=iw/W,sy=ih/H,boxes=findBoxes(prob,W,H).map(b=>({...b,cx:b.cx*sx,cy:b.cy*sy,w:b.w*sx,h:b.h*sy}));
   // 閱讀順序：由上到下，同一排由左到右
   boxes.sort((a,b)=>a.cy-b.cy);
   const rows=[];
   for(const b of boxes){const r=rows.find(r=>Math.abs(r[0].cy-b.cy)<.5*Math.min(r[0].h,b.h));r?r.push(b):rows.push([b])}
   boxes.splice(0,boxes.length,...rows.flatMap(r=>r.sort((a,b)=>a.cx-b.cx)));
-  const out=[];
-  for(let i=0;i<boxes.length;i++){
-    await progress(i+1,boxes.length);
-    const b=boxes[i],tall=b.h>b.w*1.5;
-    let r={score:0,text:''};
-    for(const k of [...order]){
-      const x=await readLine(await m.rec(k),img,b,tall);
-      if(x.score>r.score&&/[\p{L}\p{N}]/u.test(x.text)){r=x;if(k!==order[0]&&x.score>.9)order=[k,...order.filter(o=>o!==k)]} // 同一張圖多半是同一種文字，下一行先試它
-      if(r.score>.9)break;
+  const out=[];let i=0;
+  await Promise.all(team.map(async w=>{ // 每條執行緒認完一行就拿下一行
+    while(i<boxes.length){
+      const at=i++,b=boxes[at],tall=b.h>b.w*1.5;await progress(at+1,boxes.length);
+      let r={score:0,text:''};
+      for(const k of [...order]){
+        const x=await readLine(w,k,img,b,tall);
+        if(x.score>r.score&&/[\p{L}\p{N}]/u.test(x.text)){r=x;if(k!==order[0]&&x.score>.9)order=[k,...order.filter(o=>o!==k)]} // 同一張圖多半是同一種文字，下一行先試它
+        if(r.score>.9)break;
+      }
+      if(r.score>=.6&&/[\p{L}\p{N}]/u.test(r.text))out[at]={...b,tall,text:r.text.trim()};
     }
-    if(r.score>=.6&&/[\p{L}\p{N}]/u.test(r.text))out.push({...b,tall,text:r.text.trim()});
-  }
-  return out;
+  }));
+  return out.filter(Boolean);
 }
-async function readLine(m,img,b,tall){
+async function readLine(worker,k,img,b,tall){
+  await ocrUse(worker,k);
   // 直排文字轉 90 度變成橫的再認
   const [w,h,ux,uy]=tall?[b.h,b.w,-b.uy,b.ux]:[b.w,b.h,b.ux,b.uy],vx=-uy,vy=ux;
   const cw=Math.min(2400,Math.max(16,Math.ceil(48*w/h))),c=canvasOf(cw,48),x=c.getContext('2d',{willReadFrequently:true}),a=cw/w,e=48/h;
   x.imageSmoothingQuality='high';
   x.setTransform(ux*a,vx*e,uy*a,vy*e,cw/2-(b.cx*ux+b.cy*uy)*a,24-(b.cx*vx+b.cy*vy)*e);
   x.drawImage(img,0,0);
-  const o=(await m.s.run({[m.s.inputNames[0]]:tensorOf(x,cw,48,Math.max(320,cw))}))[m.s.outputNames[0]];
-  const [,T,C]=o.dims,p=o.data;if(C!==m.chars.length)throw Error('認字模型和字表不合');
-  let text='',score=0,n=0,last=0;
-  for(let t=0;t<T;t++){
-    let best=0,v=-1;for(let j=0,q=t*C;j<C;j++,q++)if(p[q]>v){v=p[q];best=j}
-    if(best&&best!==last){text+=m.chars[best];score+=v;n++}
-    last=best;
-  }
-  return {text,score:n?score/n:0};
+  const d=tensorOf(x,cw,48,Math.max(k==='main'?96:320,cw)); // 短的字不用補到 320：實測一樣準，時間少一半以上
+  return worker.call('read',{k,...d},[d.data.buffer]);
 }
 
 /** 把同一段落的幾行接起來，翻譯才會通順；菜單那種短項目保持分開。 */
@@ -187,17 +227,18 @@ function wrapText(ctx,t,w){
 /** 認字並分段。alive() 回傳 false 代表使用者已經離開，丟掉結果。 */
 async function readBlocks(img,msg,alive,from='auto',side){
   const need=ocrNeed(from),order=need&&Have.ocr.has(need)?[need,'main']:from==='auto'?['main',...Have.ocr]:['main'],t=Date.now();
-  const lines=await ocrImage(img,(i,all)=>{if(alive())msg(all?`正在認字 ${i}/${all}`:'正在找文字…');return new Promise(r=>setTimeout(r,16))},order,side);
+  const lines=await ocrImage(img,(i,all)=>{if(alive())msg(all?`正在認字 ${i}/${all}`:'正在找文字…');return Ocr.worker?0:new Promise(r=>setTimeout(r,16))},order,side);
   N.log(`認字 ${img.width}×${img.height}，${lines.length} 行，${Date.now()-t} 毫秒`);
   return groupLines(lines);
 }
 /** 翻譯每一段，填進 b.t；有外幣金額就算好台幣放在 b.note。回傳用到的幣別。 */
 /** done 是以前翻好的「原文 → 譯文」；整張都在裡面就不用再翻，沒網路也能打開舊照片 */
 async function fillBlocks(bs,from,to,done){
-  await Promise.race([loadRate(),new Promise(r=>setTimeout(r,2500))]);
+  const money=Promise.race([loadRate(),new Promise(r=>setTimeout(r,2500))]);
   const o=done&&bs.every(b=>done.get(b.text))?{t:bs.map(b=>done.get(b.text)).join('\n'),src:from}:await translate(bs.map(b=>b.text).join('\n'),from,to);
   let t=o.t.split('\n');
   if(t.length!==bs.length)t=(await Promise.all(bs.map(b=>translate(b.text,from,to)))).map(o=>o.t); // 行數對不上就逐句翻
+  await money;
   const place=bs.some(b=>/[\u3040-\u30ff円]/.test(b.text))?'ja':o.src;let cur=null;
   bs.forEach((b,i)=>{
     b.t=t[i].trim();
